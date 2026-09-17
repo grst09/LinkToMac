@@ -228,7 +228,12 @@ class MainActivity : ComponentActivity() {
                 // bar below tints its own icon/label directly rather than through a
                 // NavigationBarItemColors object.
                 val deviceActiveColor = MaterialTheme.colorScheme.primary
-                val notesActiveColor = AccentYellowOn
+                // AccentYellowOn is a near-black tone meant for contrast *on top of* a yellow
+                // container (see its use elsewhere, always paired with one) — used bare here, with
+                // no container behind it, it read as barely different from the inactive gray,
+                // i.e. "selecting Notes doesn't highlight it." AccentYellow itself is the one that
+                // actually needs to stand out against this bar's plain background.
+                val notesActiveColor = AccentYellow
                 val settingsActiveColor = AccentViolet
                 val tabContent: @Composable () -> Unit = {
                     AnimatedContent(
@@ -601,23 +606,30 @@ class MainActivity : ComponentActivity() {
 
 /** A floating, pill-shaped bottom nav bar — icon + label per item, rounded corners, a soft
  *  shadow, and margin on every side — rather than a plain Material bar flush with the screen
- *  edges. [content] is the row of [FloatingNavBarItem]s. */
+ *  edges. Sized to wrap its own row of items (centered on screen) instead of stretching edge to
+ *  edge — a full-width pill with the items clustered together left large empty margins of its
+ *  own background showing on both sides instead of the pill's own shape ending where the icons
+ *  do. [content] is the row of [FloatingNavBarItem]s. */
 @Composable
 private fun FloatingBottomNavBar(content: @Composable RowScope.() -> Unit) {
-    Surface(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shadowElevation = 8.dp
+            .padding(vertical = 12.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            content = content
-        )
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shadowElevation = 8.dp
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 28.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(36.dp),
+                content = content
+            )
+        }
     }
 }
 
@@ -635,12 +647,12 @@ private fun RowScope.FloatingNavBarItem(
     val color = if (selected) activeColor else MaterialTheme.colorScheme.onSurfaceVariant
     Column(
         modifier = Modifier
-            .weight(1f)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick
-            ),
+            )
+            .padding(horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(icon, contentDescription = label, tint = color, modifier = Modifier.size(24.dp))

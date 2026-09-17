@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -13,10 +12,10 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -287,7 +286,17 @@ fun PairingScreen(
                             }
                         }
 
-                        Column(modifier = Modifier.animateContentSize()) {
+                        // No `animateContentSize()` here — each PermissionCard below already
+                        // animates its own enter/exit independently, and layering this Column's
+                        // *own* height animation on top of that fights it: the container
+                        // interpolates toward a target height it computes before the next card's
+                        // independent grow-in has actually reached its full size, so that card
+                        // gets clipped down to a thin sliver of its rounded top edge for the
+                        // remainder of the transition — a hard, flat-topped strip that doesn't
+                        // fade or blend the way the rest of the transition does. Plain layout
+                        // recomputed each frame from whatever height the children currently
+                        // report avoids the conflict entirely.
+                        Column {
                     PermissionCard(
                         visible = !notificationAccessGranted,
                         icon = Icons.Filled.Notifications,
@@ -371,6 +380,15 @@ private fun StaggeredEntrance(delayMillis: Int = 0, content: @Composable Animate
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(tween(500)) + slideInVertically(tween(500)) { it / 4 },
+        // Explicit, non-size-based exit — `visible` above only ever goes false→true, so this
+        // never actually plays, but AnimatedVisibility shares one SizeTransform across *both*
+        // directions, and its default exit (shrinkOut()) is size-based. Left implicit, that alone
+        // was enough to put the enter side into size-interpolation too: content got measured at
+        // full size but drawn clipped to an animated (growing) height, so the card rendered as a
+        // flat-topped sliver of itself through most of the entrance before snapping open — read as
+        // the card's corners abruptly cutting off instead of blending in. A plain fadeOut() never
+        // establishes a SizeTransform, so nothing here clips either way.
+        exit = fadeOut(),
         content = content,
     )
 }
@@ -637,7 +655,15 @@ private fun PermissionCard(
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn() + slideInVertically(initialOffsetY = { -it / 4 }),
-        exit = fadeOut() + shrinkVertically()
+        // Not shrinkVertically() — mixing a size-based transition into *either* direction of an
+        // AnimatedVisibility puts the whole thing into size-interpolation mode, both ways, since
+        // enter/exit share one underlying SizeTransform. That meant the *grow-in* was also being
+        // clipped to an animated height even though its own spec (slideInVertically) never asked
+        // for that — measured at full size but drawn/clipped to a shrunken container, so the card
+        // rendered as a flat-topped sliver of itself for most of the entrance before finally
+        // snapping open. A matching slide-out keeps this a pure translate+fade in both directions,
+        // so nothing here ever triggers that shared size transform.
+        exit = fadeOut() + slideOutVertically(targetOffsetY = { -it / 4 })
     ) {
         Column {
             InfoCard(
