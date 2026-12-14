@@ -1,7 +1,7 @@
 /** Clusters consecutive items from the same sender into "bursts" — e.g. several texts sent
  *  back-to-back by the same person render as one visually grouped stack (sender label + one
  *  timestamp for the group) instead of repeating that chrome on every single bubble. Shared by
- *  both the SMS and WhatsApp conversation views so their message-list styling stays consistent. */
+ *  the SMS conversation view. */
 export function groupIntoBursts<T>(items: T[], sameSender: (a: T, b: T) => boolean): T[][] {
   const bursts: T[][] = [];
   for (const item of items) {

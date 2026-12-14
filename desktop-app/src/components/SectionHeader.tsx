@@ -1,4 +1,3 @@
-import { motion } from "framer-motion";
 import type { SectionMeta } from "../theme/sections";
 
 interface SectionHeaderProps {
@@ -12,17 +11,14 @@ interface SectionHeaderProps {
 export function SectionHeader({ section, subtitle, trailing }: SectionHeaderProps) {
   const Icon = section.icon;
   return (
-    <motion.div
-      initial={{ opacity: 0, y: -6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25, ease: "easeOut" }}
-      className="flex items-center gap-3 px-5 py-4 border-b border-black/5 dark:border-white/10"
-    >
-      <span className={`flex h-9 w-9 items-center justify-center rounded-full ${section.accent.bg}`}>
-        <Icon className={`h-4.5 w-4.5 ${section.accent.text}`} strokeWidth={2.25} />
+    // No entrance animation of its own: the whole section already fades in (App.tsx), and
+    // animating the header separately on top of that made every switch feel doubled.
+    <div className="flex items-center gap-3 px-6 pt-5 pb-3">
+      <span className={`flex h-10 w-10 items-center justify-center rounded-2xl ${section.accent.bg}`}>
+        <Icon className={`h-5 w-5 ${section.accent.text}`} />
       </span>
       <div className="min-w-0 flex-1">
-        <h1 className="text-[15px] font-semibold text-neutral-900 dark:text-neutral-100 truncate">
+        <h1 className="text-[19px] font-bold tracking-tight text-neutral-900 dark:text-neutral-100 truncate">
           {section.label}
         </h1>
         {subtitle && (
@@ -30,6 +26,6 @@ export function SectionHeader({ section, subtitle, trailing }: SectionHeaderProp
         )}
       </div>
       {trailing}
-    </motion.div>
+    </div>
   );
 }

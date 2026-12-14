@@ -965,6 +965,7 @@ dependencies = [
  "if-addrs",
  "image",
  "mdns-sd",
+ "objc2-app-kit",
  "openh264",
  "p256",
  "rand 0.10.2",

@@ -46,6 +46,12 @@ export interface SectionMeta {
 // Tailwind's scanner needs literal class strings (not template-interpolated ones) to include
 // them in the build, so each accent is spelled out in full rather than generated from a hue name.
 export const ACCENTS = {
+  /** The app's single brand accent — forest green on a mint tile, like the design reference. */
+  brand: {
+    text: "text-brand",
+    bg: "bg-mint",
+    ring: "ring-brand/20",
+  },
   orange: {
     text: "text-orange-500 dark:text-orange-400",
     bg: "bg-orange-500/10 dark:bg-orange-400/10",
@@ -94,22 +100,22 @@ export const ACCENTS = {
 } as const;
 
 export const SECTIONS: SectionMeta[] = [
-  { id: "notifications", label: "Notifications", icon: PiBellFill, accent: ACCENTS.orange },
-  { id: "messages", label: "Messages", icon: PiChatCircleFill, accent: ACCENTS.blue },
-  { id: "photos", label: "Photos", icon: PiImageFill, accent: ACCENTS.purple },
-  { id: "files", label: "Files", icon: PiFolderFill, accent: ACCENTS.blue },
-  { id: "contacts", label: "Contacts", icon: PiUsersFill, accent: ACCENTS.purple },
-  { id: "notes", label: "Notes", icon: PiNoteFill, accent: ACCENTS.amber },
-  { id: "clipboard", label: "Clipboard", icon: PiClipboardTextFill, accent: ACCENTS.cyan },
-  { id: "mirroring", label: "Screen Mirroring", icon: PiScreencastFill, accent: ACCENTS.teal },
-  { id: "device", label: "This Device", icon: PiDeviceMobileFill, accent: ACCENTS.emerald },
+  { id: "notifications", label: "Notifications", icon: PiBellFill, accent: ACCENTS.brand },
+  { id: "messages", label: "Messages", icon: PiChatCircleFill, accent: ACCENTS.brand },
+  { id: "photos", label: "Photos", icon: PiImageFill, accent: ACCENTS.brand },
+  { id: "files", label: "Files", icon: PiFolderFill, accent: ACCENTS.brand },
+  { id: "contacts", label: "Contacts", icon: PiUsersFill, accent: ACCENTS.brand },
+  { id: "notes", label: "Notes", icon: PiNoteFill, accent: ACCENTS.brand },
+  { id: "clipboard", label: "Clipboard", icon: PiClipboardTextFill, accent: ACCENTS.brand },
+  { id: "mirroring", label: "Screen Mirroring", icon: PiScreencastFill, accent: ACCENTS.brand },
+  { id: "device", label: "This Device", icon: PiDeviceMobileFill, accent: ACCENTS.brand },
 ];
 
 export const SETTINGS_SECTION: SectionMeta = {
   id: "settings",
   label: "Settings",
   icon: PiGearSixFill,
-  accent: ACCENTS.slate,
+  accent: ACCENTS.brand,
 };
 
 export const ALL_SECTIONS: SectionMeta[] = [...SECTIONS, SETTINGS_SECTION];

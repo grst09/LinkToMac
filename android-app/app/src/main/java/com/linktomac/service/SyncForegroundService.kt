@@ -94,6 +94,12 @@ class SyncForegroundService : Service() {
      *  every second, forever. See [bitmapPixelHash]. */
     private var lastSyncedClipboardImagePixelHash: Long? = null
 
+    /** A local copy made while the Mac wasn't connected — delivered as soon as the next
+     *  connection comes up (see the Connected branch in onCreate). Previously the dedup field
+     *  above was updated even when the send silently failed, so that copy was lost for good. */
+    private var pendingClipboardText: String? = null
+    private var pendingClipboardImage: String? = null
+
     /** Set by the explicit "Disconnect" action (distinct from [ACTION_FORGET] — the pairing
      *  itself is kept) so the persistent sync notification stays hidden until the user
      *  reconnects, instead of [connection]'s state settling back to Idle and immediately
@@ -400,6 +406,7 @@ class SyncForegroundService : Service() {
                 if (appSettingsStore.contactsSyncEnabled) connection.sendContactsSync(contactRepository.readAll())
                 if (appSettingsStore.notesSyncEnabled) connection.sendNotesSync(noteStore.readAll())
                 batteryStatusRepository.readCurrent()?.let { connection.sendDeviceStatus(it) }
+                flushPendingClipboard()
             }
         }.launchIn(scope)
         batteryStatusRepository.observe { connection.sendDeviceStatus(it) }
@@ -510,10 +517,21 @@ class SyncForegroundService : Service() {
     /** Writing to the clipboard, unlike reading it, isn't restricted while backgrounded — this
      *  runs the moment a `clipboard.update` arrives, no foreground Activity required. The item
      *  then shows up via the normal long-press "Paste" option in any text field. */
+    private fun flushPendingClipboard() {
+        if (!appSettingsStore.clipboardSyncEnabled) return
+        pendingClipboardText?.let { if (connection.sendClipboardUpdate(it)) pendingClipboardText = null }
+        pendingClipboardImage?.let { if (connection.sendClipboardImageUpdate(it)) pendingClipboardImage = null }
+    }
+
     private fun applyRemoteClipboard(text: String) {
         if (!appSettingsStore.clipboardSyncEnabled) return
         if (text == lastSyncedClipboardText) return
         lastSyncedClipboardText = text
+        // The clipboard holds text now: forget the last image so re-copying it later syncs,
+        // and drop anything parked locally — the Mac's copy is newer.
+        lastSyncedClipboardImagePixelHash = null
+        pendingClipboardText = null
+        pendingClipboardImage = null
         val clipboardManager = getSystemService(ClipboardManager::class.java)
         clipboardManager.setPrimaryClip(ClipData.newPlainText("LinkToMac", text))
         android.util.Log.d("SyncForegroundService", "clipboard.update applied from Mac: ${text.take(40)}")
@@ -531,6 +549,9 @@ class SyncForegroundService : Service() {
             val hash = bitmapPixelHash(bitmap)
             if (hash == lastSyncedClipboardImagePixelHash) return
             lastSyncedClipboardImagePixelHash = hash
+            lastSyncedClipboardText = null
+            pendingClipboardText = null
+            pendingClipboardImage = null
 
             val dir = File(cacheDir, "clipboard_images").apply { mkdirs() }
             val file = File(dir, "clip.png")
@@ -842,8 +863,14 @@ class SyncForegroundService : Service() {
                 if (!svc.appSettingsStore.clipboardSyncEnabled) return
                 if (text.isNotBlank() && text != svc.lastSyncedClipboardText) {
                     svc.lastSyncedClipboardText = text
-                    svc.connection.sendClipboardUpdate(text)
-                    android.util.Log.d("SyncForegroundService", "clipboard.update sent to Mac: ${text.take(40)}")
+                    svc.lastSyncedClipboardImagePixelHash = null
+                    svc.pendingClipboardImage = null
+                    if (svc.connection.sendClipboardUpdate(text)) {
+                        svc.pendingClipboardText = null
+                        android.util.Log.d("SyncForegroundService", "clipboard.update sent to Mac: ${text.take(40)}")
+                    } else {
+                        svc.pendingClipboardText = text
+                    }
                 }
             }
         }
@@ -859,8 +886,14 @@ class SyncForegroundService : Service() {
                 if (!svc.appSettingsStore.clipboardSyncEnabled) return
                 if (pixelHash != svc.lastSyncedClipboardImagePixelHash) {
                     svc.lastSyncedClipboardImagePixelHash = pixelHash
-                    svc.connection.sendClipboardImageUpdate(imageBase64)
-                    android.util.Log.d("SyncForegroundService", "clipboard.updateImage sent to Mac")
+                    svc.lastSyncedClipboardText = null
+                    svc.pendingClipboardText = null
+                    if (svc.connection.sendClipboardImageUpdate(imageBase64)) {
+                        svc.pendingClipboardImage = null
+                        android.util.Log.d("SyncForegroundService", "clipboard.updateImage sent to Mac")
+                    } else {
+                        svc.pendingClipboardImage = imageBase64
+                    }
                 }
             }
         }

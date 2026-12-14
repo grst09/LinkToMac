@@ -15,17 +15,16 @@ export function DeviceCard({ collapsed = false }: { collapsed?: boolean }) {
   if (collapsed) {
     return (
       <div
-        className="mx-2 mt-3 mb-2 flex items-center justify-center rounded-xl bg-black/[0.03] dark:bg-white/[0.06] py-2.5"
+        className="mx-2.5 mt-3 mb-3 flex items-center justify-center rounded-2xl bg-panel py-2.5 shadow-soft"
         title={`${deviceName ?? "No device"} — ${connected ? "Connected" : "Waiting to pair"}`}
       >
         <span className="relative">
           <PiDeviceMobileFill className="h-5 w-5 text-neutral-400 dark:text-neutral-500" />
           <motion.span
-            className={`absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full ring-2 ring-white dark:ring-neutral-900 ${
-              connected ? "bg-emerald-500" : "bg-neutral-400 dark:bg-neutral-600"
+            className={`absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full ring-2 ring-panel ${
+              connected ? "bg-blue-500" : "bg-neutral-400 dark:bg-neutral-600"
             }`}
-            animate={connected ? { scale: [1, 1.3, 1] } : { scale: 1 }}
-            transition={connected ? { duration: 1.8, repeat: Infinity, ease: "easeInOut" } : undefined}
+            animate={{ scale: 1 }}
           />
         </span>
       </div>
@@ -33,18 +32,19 @@ export function DeviceCard({ collapsed = false }: { collapsed?: boolean }) {
   }
 
   return (
-    <div className="mx-3 mt-3 mb-2 rounded-xl bg-black/[0.03] dark:bg-white/[0.06] p-2.5">
+    <div className="mx-2.5 mt-3 mb-3 rounded-3xl bg-panel p-3 shadow-soft">
       <div className="flex items-center gap-2.5">
-        <PiDeviceMobileFill className="h-5 w-5 text-neutral-400 dark:text-neutral-500 shrink-0" />
+        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${connected ? "bg-mint text-brand" : "bg-tile text-neutral-400"}`}>
+          <PiDeviceMobileFill className="h-5 w-5" />
+        </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-medium text-neutral-900 dark:text-neutral-100">
+          <p className="truncate text-[13px] font-bold text-neutral-900 dark:text-neutral-100">
             {deviceName ?? "No device"}
           </p>
           <div className="flex items-center gap-1.5">
             <motion.span
-              className={`h-1.5 w-1.5 rounded-full ${connected ? "bg-emerald-500" : "bg-neutral-400 dark:bg-neutral-600"}`}
-              animate={connected ? { scale: [1, 1.3, 1] } : { scale: 1 }}
-              transition={connected ? { duration: 1.8, repeat: Infinity, ease: "easeInOut" } : undefined}
+              className={`h-1.5 w-1.5 rounded-full ${connected ? "bg-blue-500" : "bg-neutral-400 dark:bg-neutral-600"}`}
+              animate={{ scale: 1 }}
             />
             <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
               {connected ? "Connected" : "Waiting to pair"}
@@ -54,7 +54,7 @@ export function DeviceCard({ collapsed = false }: { collapsed?: boolean }) {
         </div>
       </div>
       {connected && deviceStatus && (
-        <div className="mt-1.5 pl-[30px]">
+        <div className="mt-1.5 pl-[50px]">
           <BatteryIndicator status={deviceStatus} />
         </div>
       )}

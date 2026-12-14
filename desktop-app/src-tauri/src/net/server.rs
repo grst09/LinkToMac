@@ -77,6 +77,10 @@ pub struct AppState {
     /// text copy and an image copy can legitimately follow each other on the same device
     /// without either one needing to know about the other's content.
     pub clipboard_last_synced_image: Mutex<Option<Vec<u8>>>,
+    /// A local copy made while no phone was connected — (message type, payload). Flushed as
+    /// soon as the next connection finishes its handshake, so a copy made while the phone was
+    /// briefly away still reaches it instead of being silently swallowed by the dedup above.
+    pub clipboard_pending: Mutex<Option<(String, serde_json::Value)>>,
     /// Newest-first, capped at 100 — every accepted copy from either device, for the Clipboard
     /// section's history view. See `clipboard::record_history`.
     pub clipboard_history: Mutex<Vec<crate::clipboard::ClipboardEntry>>,
@@ -94,13 +98,6 @@ pub struct AppState {
     pub local_contacts: Mutex<LocalContactsStore>,
     pub pending_messages: Mutex<PendingMessagesStore>,
     pub pending_note_mutations: Mutex<PendingNoteMutationsStore>,
-    /// Live cache of what's arrived from the WhatsApp bridge process this run — see
-    /// `whatsapp::WhatsappState`'s doc comment for why this (unlike most other `AppState`
-    /// fields) has no on-disk persistence of its own.
-    pub whatsapp: Mutex<crate::whatsapp::WhatsappState>,
-    /// `None` until the bridge process has been started (either because a saved session
-    /// existed at launch, or the user clicked "Link WhatsApp") — see `whatsapp::bridge::start`.
-    pub whatsapp_bridge: Mutex<Option<Arc<crate::whatsapp::bridge::BridgeHandle>>>,
     /// Source of the `id` each `ActiveConnection` is tagged with — see that struct's doc comment.
     next_connection_id: std::sync::atomic::AtomicU64,
     pub app_handle: tauri::AppHandle,
@@ -144,6 +141,7 @@ impl AppState {
             device_status: Mutex::new(None),
             clipboard_last_synced: Mutex::new(None),
             clipboard_last_synced_image: Mutex::new(None),
+            clipboard_pending: Mutex::new(None),
             clipboard_history: Mutex::new(Vec::new()),
             calls: Mutex::new(Vec::new()),
             messages: Mutex::new(crate::messages::MessageState::default()),
@@ -157,8 +155,6 @@ impl AppState {
             local_contacts: Mutex::new(local_contacts),
             pending_messages: Mutex::new(pending_messages),
             pending_note_mutations: Mutex::new(pending_note_mutations),
-            whatsapp: Mutex::new(crate::whatsapp::WhatsappState::default()),
-            whatsapp_bridge: Mutex::new(None),
             next_connection_id: std::sync::atomic::AtomicU64::new(0),
             app_handle,
             mdns: Mutex::new(mdns),
@@ -533,6 +529,8 @@ async fn handle_connection(
         session_key: result.session_key,
         id: conn_id,
     });
+    // Deliver any clipboard copy made while disconnected — see `AppState::clipboard_pending`.
+    tauri::async_runtime::spawn(crate::clipboard::flush_pending(Arc::clone(&state)));
 
     // Step 5: post-handshake loop — decrypt incoming messages and dispatch them (see
     // dispatch.rs), answer ping/pong so Android's 45s keepalive timeout doesn't fire, and

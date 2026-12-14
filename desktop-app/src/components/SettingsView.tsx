@@ -51,7 +51,7 @@ export function SettingsView() {
       <SectionHeader section={sectionMeta("settings")} />
       <div className="flex-1 overflow-y-auto p-6">
         <SettingsGroup title="Appearance">
-          <div className="flex items-center justify-between rounded-2xl border border-black/5 dark:border-white/10 bg-white dark:bg-neutral-900 px-3.5 py-3 shadow-soft">
+          <div className="flex items-center justify-between rounded-3xl border border-black/[0.04] dark:border-white/[0.05] bg-panel px-3.5 py-3 shadow-soft">
             <div>
               <p className="text-[13px] font-medium text-neutral-900 dark:text-neutral-100">Theme</p>
               <p className="text-xs text-neutral-500 dark:text-neutral-400">
@@ -86,7 +86,7 @@ export function SettingsView() {
         </SettingsGroup>
 
         <SettingsGroup title="Screen Mirroring">
-          <div className="divide-y divide-black/5 dark:divide-white/10 rounded-2xl border border-black/5 dark:border-white/10 bg-white dark:bg-neutral-900 shadow-soft">
+          <div className="divide-y divide-black/5 dark:divide-white/10 rounded-3xl border border-black/[0.04] dark:border-white/[0.05] bg-panel shadow-soft">
             {MIRROR_QUALITY_OPTIONS.map((option) => (
               <button
                 key={option.value}
@@ -112,7 +112,7 @@ export function SettingsView() {
         </SettingsGroup>
 
         <SettingsGroup title="File Transfers">
-          <div className="flex items-center justify-between rounded-2xl border border-black/5 dark:border-white/10 bg-white dark:bg-neutral-900 px-3.5 py-3 shadow-soft">
+          <div className="flex items-center justify-between rounded-3xl border border-black/[0.04] dark:border-white/[0.05] bg-panel px-3.5 py-3 shadow-soft">
             <div>
               <p className="text-[13px] font-medium text-neutral-900 dark:text-neutral-100">Max file size</p>
               <p className="text-xs text-neutral-500 dark:text-neutral-400">
@@ -146,7 +146,7 @@ export function SettingsView() {
         </SettingsGroup>
 
         <SettingsGroup title="Storage">
-          <div className="rounded-2xl border border-black/5 dark:border-white/10 bg-white dark:bg-neutral-900 shadow-soft">
+          <div className="rounded-3xl border border-black/[0.04] dark:border-white/[0.05] bg-panel shadow-soft">
             <InfoRow
               label="Downloaded files"
               value={storageInfo ? `${storageInfo.file_count} file${storageInfo.file_count === 1 ? "" : "s"}` : "—"}
@@ -169,7 +169,7 @@ export function SettingsView() {
         </SettingsGroup>
 
         <SettingsGroup title="About">
-          <div className="rounded-2xl border border-black/5 dark:border-white/10 bg-white dark:bg-neutral-900 shadow-soft">
+          <div className="rounded-3xl border border-black/[0.04] dark:border-white/[0.05] bg-panel shadow-soft">
             <InfoRow label="App" value="LinkToMac" />
             <div className="h-px bg-black/5 dark:bg-white/10" />
             <InfoRow label="Version" value={appVersion ?? "—"} />
@@ -215,7 +215,7 @@ export function ToggleRow({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 rounded-2xl border border-black/5 dark:border-white/10 bg-white dark:bg-neutral-900 px-3.5 py-3 shadow-soft">
+    <div className="flex items-center justify-between gap-4 rounded-3xl border border-black/[0.04] dark:border-white/[0.05] bg-panel px-3.5 py-3 shadow-soft">
       <div className="min-w-0">
         <p className="text-[13px] font-medium text-neutral-900 dark:text-neutral-100">{label}</p>
         <p className="text-xs text-neutral-500 dark:text-neutral-400">{detail}</p>

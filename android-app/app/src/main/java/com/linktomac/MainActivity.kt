@@ -1,5 +1,10 @@
 package com.linktomac
 
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.core.EaseOutQuint
 import android.Manifest
 import android.app.Activity
 import android.content.ClipboardManager
@@ -81,9 +86,6 @@ import com.linktomac.ui.NotesScreen
 import com.linktomac.ui.PairingScreen
 import com.linktomac.ui.SettingsScreen
 import com.linktomac.ui.qrScanOptions
-import com.linktomac.ui.theme.AccentViolet
-import com.linktomac.ui.theme.AccentYellow
-import com.linktomac.ui.theme.AccentYellowOn
 import com.linktomac.ui.theme.LinkToMacTheme
 import com.linktomac.ui.theme.ThemeMode
 import com.linktomac.ui.theme.resolveDarkTheme
@@ -214,27 +216,15 @@ class MainActivity : ComponentActivity() {
                     indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                val notesRailColors = NavigationRailItemDefaults.colors(
-                    selectedIconColor = AccentYellowOn,
-                    indicatorColor = AccentYellow.copy(alpha = 0.3f),
-                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                val settingsRailColors = NavigationRailItemDefaults.colors(
-                    selectedIconColor = AccentViolet,
-                    indicatorColor = AccentViolet.copy(alpha = 0.25f),
-                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                // One green accent for every destination (the design system is monochrome green).
+                val notesRailColors = deviceRailColors
+                val settingsRailColors = deviceRailColors
                 // Same per-tab accents as the rail above, just plain colors — the floating bottom
                 // bar below tints its own icon/label directly rather than through a
                 // NavigationBarItemColors object.
                 val deviceActiveColor = MaterialTheme.colorScheme.primary
-                // AccentYellowOn is a near-black tone meant for contrast *on top of* a yellow
-                // container (see its use elsewhere, always paired with one) — used bare here, with
-                // no container behind it, it read as barely different from the inactive gray,
-                // i.e. "selecting Notes doesn't highlight it." AccentYellow itself is the one that
-                // actually needs to stand out against this bar's plain background.
-                val notesActiveColor = AccentYellow
-                val settingsActiveColor = AccentViolet
+                val notesActiveColor = deviceActiveColor
+                val settingsActiveColor = deviceActiveColor
                 val tabContent: @Composable () -> Unit = {
                     AnimatedContent(
                         targetState = selectedTab,
@@ -242,7 +232,14 @@ class MainActivity : ComponentActivity() {
                         // A plain crossfade — no horizontal slide. The slide read as a leftover
                         // "page turn" affordance that didn't fit tabs living in a side rail on a
                         // wide window (nothing is spatially "left" or "right" of a vertical rail).
-                        transitionSpec = { fadeIn(tween(220)).togetherWith(fadeOut(tween(140))) },
+                        // Exit faster than enter so the outgoing tab is gone before the new one
+                        // is fully in; a tiny scale-up gives the incoming tab a sense of arrival
+                        // without any spatial slide.
+                        transitionSpec = {
+                            (fadeIn(tween(220, easing = EaseOutQuint)) +
+                                scaleIn(tween(220, easing = EaseOutQuint), initialScale = 0.985f))
+                                .togetherWith(fadeOut(tween(120)))
+                        },
                         label = "tabContent"
                     ) { tab ->
                         when (tab) {
@@ -566,6 +563,14 @@ class MainActivity : ComponentActivity() {
         clipboardManager.removePrimaryClipChangedListener(clipboardListener)
     }
 
+    // On Android 10+ the clipboard is only readable once the window actually has input focus,
+    // which arrives *after* onResume — so the onResume read above returns null for anything
+    // copied in another app before switching here. This is the read that actually works.
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) checkClipboard()
+    }
+
     private fun checkClipboard() {
         val clip = clipboardManager.primaryClip ?: return
         if (clip.itemCount == 0) return
@@ -575,6 +580,19 @@ class MainActivity : ComponentActivity() {
         // clipboard content is text". Check for that first and read the actual bytes instead.
         if (clip.description.hasMimeType("image/*")) {
             val uri = clip.getItemAt(0).uri ?: return
+            // Decoding + PNG-encoding a full-size image takes long enough to drop frames, so it
+            // runs off the main thread.
+            lifecycleScope.launch(Dispatchers.Default) { readClipboardImage(uri) }
+            return
+        }
+
+        val text = clip.getItemAt(0).coerceToText(this)?.toString() ?: return
+        if (text.isBlank()) return
+        SyncForegroundService.reportLocalClipboardText(text)
+    }
+
+    private suspend fun readClipboardImage(uri: android.net.Uri) {
+        run {
             try {
                 // Normalized to PNG regardless of source format (a Gallery copy is commonly
                 // JPEG/WEBP) — decoding to a Bitmap and re-encoding keeps the wire format the
@@ -585,16 +603,15 @@ class MainActivity : ComponentActivity() {
                 val out = java.io.ByteArrayOutputStream()
                 bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
                 val base64 = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
-                SyncForegroundService.reportLocalClipboardImage(SyncForegroundService.bitmapPixelHash(bitmap), base64)
+                val hash = SyncForegroundService.bitmapPixelHash(bitmap)
+                // Back to the main thread: the service's dedup state is main-thread-only.
+                kotlinx.coroutines.withContext(Dispatchers.Main) {
+                    SyncForegroundService.reportLocalClipboardImage(hash, base64)
+                }
             } catch (e: Exception) {
                 android.util.Log.e("MainActivity", "Failed to read clipboard image", e)
             }
-            return
         }
-
-        val text = clip.getItemAt(0).coerceToText(this)?.toString() ?: return
-        if (text.isBlank()) return
-        SyncForegroundService.reportLocalClipboardText(text)
     }
 
     companion object {
@@ -616,26 +633,27 @@ private fun FloatingBottomNavBar(content: @Composable RowScope.() -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(vertical = 12.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp),
         contentAlignment = Alignment.Center
     ) {
         Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            shadowElevation = 8.dp
+            shape = RoundedCornerShape(32.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            shadowElevation = 6.dp
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 28.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(36.dp),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 content = content
             )
         }
     }
 }
 
-/** One [FloatingBottomNavBar] destination — tints its own icon and label with [activeColor] when
- *  selected (the same per-tab accent the rail uses), and the theme's muted variant otherwise, no
- *  separate background chip behind it either way. */
+/** One [FloatingBottomNavBar] destination. The selected item sits in a mint capsule (icon +
+ *  label, like the design reference's bold active tab); the capsule's color and the content
+ *  tint cross-fade rather than snapping. */
 @Composable
 private fun RowScope.FloatingNavBarItem(
     icon: ImageVector,
@@ -644,19 +662,42 @@ private fun RowScope.FloatingNavBarItem(
     activeColor: Color,
     onClick: () -> Unit
 ) {
-    val color = if (selected) activeColor else MaterialTheme.colorScheme.onSurfaceVariant
-    Column(
+    val container by androidx.compose.animation.animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+        animationSpec = tween(200, easing = EaseOutQuint),
+        label = "navItemContainer"
+    )
+    val color by androidx.compose.animation.animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = tween(200, easing = EaseOutQuint),
+        label = "navItemContent"
+    )
+    val interactionSource = remember { MutableInteractionSource() }
+    val scale = com.linktomac.ui.components.rememberPressScale(interactionSource, pressedScale = 0.94f)
+    Row(
         modifier = Modifier
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick
-            )
-            .padding(horizontal = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(RoundedCornerShape(50))
+            .background(container)
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = label, tint = color, modifier = Modifier.size(24.dp))
-        Spacer(Modifier.height(2.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = color)
+        Icon(icon, contentDescription = label, tint = color, modifier = Modifier.size(22.dp))
+        // Only the selected tab shows its label, so the pill grows into it — animateContentSize
+        // keeps that growth smooth instead of a jump.
+        androidx.compose.animation.AnimatedVisibility(
+            visible = selected,
+            enter = fadeIn(tween(160)) + androidx.compose.animation.expandHorizontally(tween(220, easing = EaseOutQuint)),
+            exit = fadeOut(tween(100)) + androidx.compose.animation.shrinkHorizontally(tween(180, easing = EaseOutQuint)),
+        ) {
+            Text(
+                label,
+                modifier = Modifier.padding(start = 8.dp),
+                style = MaterialTheme.typography.labelLarge,
+                color = color,
+                maxLines = 1
+            )
+        }
     }
 }

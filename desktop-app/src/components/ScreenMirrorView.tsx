@@ -220,7 +220,7 @@ function ActiveMirror({ config, canvasRef }: ActiveMirrorProps) {
           </div>
         </div>
       </div>
-      <div className="flex items-center gap-3 border-t border-black/5 dark:border-white/10 bg-white dark:bg-neutral-900 p-2 shadow-soft">
+      <div className="flex items-center gap-3 border-t border-black/5 dark:border-white/10 bg-panel p-2 shadow-soft">
         <IconButton title="Back" onClick={() => invoke("send_mirror_key", { action: "back" })}>
           <ChevronLeft className="h-4 w-4" />
         </IconButton>
@@ -259,7 +259,7 @@ function AppsPanel() {
   }, [apps, query]);
 
   return (
-    <div className="flex w-72 shrink-0 flex-col border-r border-black/5 dark:border-white/10 bg-white dark:bg-neutral-900">
+    <div className="flex w-72 shrink-0 flex-col border-r border-black/5 dark:border-white/10 bg-panel">
       <div className="flex items-center justify-between px-3.5 pb-2 pt-3.5">
         <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">Apps</h2>
         <span className="rounded-full bg-black/[0.04] dark:bg-white/[0.08] px-2 py-0.5 text-xs font-medium text-neutral-500 dark:text-neutral-400">
@@ -272,7 +272,7 @@ function AppsPanel() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search apps…"
-          className="w-full rounded-lg bg-black/[0.04] dark:bg-white/[0.06] py-1.5 pl-8 pr-3 text-[13px] text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-teal-500/40"
+          className="w-full rounded-lg bg-tile py-1.5 pl-8 pr-3 text-[13px] text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-teal-500/40"
         />
       </div>
       <div className="flex-1 overflow-y-auto px-2 pb-3">

@@ -514,7 +514,7 @@ export function NotesView() {
 
         <ResizableDivider width={listWidth} onWidthChange={setListWidth} minWidth={260} maxWidth={620} />
 
-        <div className="m-3 flex-1 overflow-hidden rounded-2xl border border-black/5 dark:border-white/10 bg-white dark:bg-neutral-900 shadow-soft">
+        <div className="m-3 flex-1 overflow-hidden rounded-3xl border border-black/[0.04] dark:border-white/[0.05] bg-panel shadow-soft">
           {isCreating ? (
             <NoteEditPanel
               key={sessionKey}
@@ -575,7 +575,7 @@ function NoteCard({
         className={`group relative flex w-full flex-col overflow-hidden rounded-2xl border text-left shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-soft-hover ${
           selected
             ? "border-yellow-500/50 bg-yellow-500/[0.06] ring-1 ring-yellow-500/40"
-            : "border-black/5 dark:border-white/10 bg-white dark:bg-neutral-900 hover:bg-black/[0.015] dark:hover:bg-white/[0.03]"
+            : "border-black/5 dark:border-white/10 bg-panel hover:bg-black/[0.015] dark:hover:bg-white/[0.03]"
         }`}
       >
         {coverImage && <img src={coverImage} alt="" className="h-28 w-full shrink-0 object-cover" />}

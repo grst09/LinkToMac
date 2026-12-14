@@ -236,7 +236,7 @@ export function ContactsView() {
 
         <ResizableDivider width={listWidth} onWidthChange={setListWidth} minWidth={260} maxWidth={560} />
 
-        <div className="m-3 flex-1 overflow-hidden rounded-2xl border border-black/5 dark:border-white/10 bg-white dark:bg-neutral-900 shadow-soft">
+        <div className="m-3 flex-1 overflow-hidden rounded-3xl border border-black/[0.04] dark:border-white/[0.05] bg-panel shadow-soft">
           {subTab === "contacts" ? (
             isCreating ? (
               <ContactEditPanel existing={null} onDone={() => setIsCreating(false)} />

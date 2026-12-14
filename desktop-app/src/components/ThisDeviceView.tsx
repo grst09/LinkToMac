@@ -161,34 +161,36 @@ export function ThisDeviceView() {
       <SectionHeader section={sectionMeta("device")} subtitle={deviceName ?? undefined} />
 
       <div className="flex-1 overflow-y-auto p-6">
+        <HeroCard
+          connected={connected}
+          deviceName={deviceName}
+          discoveryEnabled={discoveryEnabled}
+          onPair={beginPairing}
+        />
+
         {connected && (
-          <div className="mb-4 grid grid-cols-3 gap-3">
+          <div className="mt-4 grid grid-cols-3 gap-3">
             <StatCard
               icon={deviceStatus?.isCharging ? BatteryCharging : Battery}
               label="Battery"
               value={deviceStatus ? `${deviceStatus.batteryPercent}%` : "—"}
-              accent={
-                deviceStatus?.isCharging
-                  ? { text: "text-emerald-500 dark:text-emerald-400", bg: "bg-emerald-500/10 dark:bg-emerald-400/10" }
-                  : { text: "text-neutral-500 dark:text-neutral-400", bg: "bg-black/[0.04] dark:bg-white/[0.06]" }
-              }
+              accent={{ text: "text-brand", bg: "bg-mint" }}
             />
             <StatCard
               icon={Wifi}
               label="Connection"
               value="Wi-Fi"
-              accent={{ text: "text-blue-500 dark:text-blue-400", bg: "bg-blue-500/10 dark:bg-blue-400/10" }}
+              accent={{ text: "text-brand", bg: "bg-mint" }}
             />
             <StatCard
               icon={CheckCircle2}
               label="Status"
               value="Paired"
-              accent={{ text: "text-emerald-500 dark:text-emerald-400", bg: "bg-emerald-500/10 dark:bg-emerald-400/10" }}
+              accent={{ text: "text-brand", bg: "bg-mint" }}
             />
           </div>
         )}
 
-        <HeroCard connected={connected} deviceName={deviceName} discoveryEnabled={discoveryEnabled} />
 
         <div className="mt-6">
           <ToggleRow
@@ -204,20 +206,18 @@ export function ThisDeviceView() {
         </div>
 
         <div className="mt-8">
-          <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+          <h2 className="mb-2 text-[15px] font-bold text-neutral-900 dark:text-neutral-100">
             Quick Actions
           </h2>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-2 rounded-panel bg-panel p-2 shadow-soft">
             <QuickActionCard
               icon={ClipboardIcon}
-              tint="cyan"
               label="Clipboard"
               detail="View sync history"
               onClick={() => requestSection("clipboard")}
             />
             <QuickActionCard
               icon={QrCode}
-              tint="emerald"
               label="Pair New Device"
               detail="Scan a QR code"
               onClick={beginPairing}
@@ -228,7 +228,7 @@ export function ThisDeviceView() {
         </div>
 
         <div className="mt-8">
-          <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+          <h2 className="mb-2 text-[15px] font-bold text-neutral-900 dark:text-neutral-100">
             Paired devices
           </h2>
           {devices.length === 0 ? (
@@ -265,7 +265,7 @@ export function ThisDeviceView() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 8 }}
               onClick={(e) => e.stopPropagation()}
-              className="flex w-[360px] flex-col items-center gap-5 rounded-2xl border border-black/5 dark:border-white/10 bg-white dark:bg-neutral-900 p-8 shadow-soft-hover"
+              className="flex w-[360px] flex-col items-center gap-5 rounded-3xl border border-black/[0.04] dark:border-white/[0.05] bg-panel p-8 shadow-soft-hover"
             >
               <div className="text-center">
                 <p className="text-lg font-bold text-neutral-900 dark:text-neutral-100">Pair New Device</p>
@@ -321,136 +321,123 @@ function HeroCard({
   connected,
   deviceName,
   discoveryEnabled,
+  onPair,
 }: {
   connected: boolean;
   deviceName: string | null;
   discoveryEnabled: boolean;
+  onPair: () => void;
 }) {
+  const statusLabel = connected ? "Connected" : discoveryEnabled ? "Waiting to pair" : "Discovery off";
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 4 }}
-      animate={{ opacity: 1, y: 0 }}
-      className={`flex flex-col items-center gap-4 rounded-2xl border p-6 shadow-soft ${
-        connected
-          ? "border-emerald-500/30 bg-emerald-500/[0.03] dark:bg-emerald-500/[0.06]"
-          : "border-black/5 dark:border-white/10 bg-white dark:bg-neutral-900"
+    <div
+      className={`relative flex items-center gap-6 overflow-hidden rounded-panel px-8 py-7 transition-colors duration-300 ${
+        connected ? "bg-mint" : "bg-tile"
       }`}
     >
-      <div className="flex w-full max-w-[280px] items-center">
-        <DeviceNode icon={Laptop} connected={connected} />
-        <ConnectionLink connected={connected} searching={!connected && discoveryEnabled} />
-        <DeviceNode icon={Smartphone} connected={connected} />
-      </div>
-
-      <div className="flex flex-col items-center gap-0.5 text-center">
-        <p className="text-lg font-bold text-neutral-900 dark:text-neutral-100">
-          {connected ? (deviceName ?? "Connected device") : "No device"}
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-semibold text-neutral-600 dark:text-neutral-300">
+          {connected ? "Linked to your Mac" : "No phone linked"}
         </p>
-        <p
-          className={`flex items-center gap-1.5 text-[13px] font-medium ${
-            connected ? "text-emerald-600 dark:text-emerald-400" : "text-neutral-500 dark:text-neutral-400"
-          }`}
-        >
-          <span className={`h-1.5 w-1.5 rounded-full ${connected ? "bg-emerald-500" : "bg-neutral-400"}`} />
-          {connected ? "Connected" : discoveryEnabled ? "Waiting to pair" : "Discovery off"}
+        <p className="mt-1 truncate text-[26px] font-bold leading-tight tracking-tight text-brand-ink dark:text-neutral-50">
+          {connected ? (deviceName ?? "Your phone") : "Link your phone"}
         </p>
+        <StatusPill connected={connected} label={statusLabel} />
         {!connected && (
-          <p className="mt-1 max-w-xs text-xs text-neutral-500 dark:text-neutral-400">
+          <p className="mt-2 max-w-sm text-xs text-neutral-600 dark:text-neutral-400">
             {discoveryEnabled
-              ? "Pair a device below, or reconnect an already-paired phone by opening LinkToMac on it."
+              ? "Scan a QR code from the LinkToMac app, or open the app on a phone you've already paired."
               : "Your Mac isn't reachable right now — turn Discoverable back on below to pair or reconnect."}
           </p>
         )}
+        {!connected && discoveryEnabled && (
+          <button
+            onClick={onPair}
+            className="press mt-4 rounded-full bg-blue-500 px-5 py-2 text-[13px] font-semibold text-white hover:bg-blue-600"
+          >
+            Pair a phone
+          </button>
+        )}
       </div>
-
-    </motion.div>
+      <DevicesArt connected={connected} />
+    </div>
   );
 }
 
-/** One end of the connection diagram — the Mac or the phone. Same "tinted circle around an
- *  outlined icon" language the rest of this file already uses (see the old single-icon hero, and
- *  QuickActionCard below), just reused at both ends of a link instead of once in the middle. */
-function DeviceNode({ icon: Icon, connected }: { icon: LucideIcon; connected: boolean }) {
+/** Text + dot that cross-fades when the status changes — a one-time transition, never a loop. */
+function StatusPill({ connected, label }: { connected: boolean; label: string }) {
   return (
-    <span
-      className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full transition-colors duration-300 ${
-        connected ? "bg-emerald-500/15" : "bg-black/[0.04] dark:bg-white/[0.06]"
-      }`}
-    >
-      <Icon
-        className={`h-6 w-6 transition-colors duration-300 ${
-          connected ? "text-emerald-600 dark:text-emerald-400" : "text-neutral-400"
+    <AnimatePresence mode="wait" initial={false}>
+      <motion.span
+        key={label}
+        initial={{ opacity: 0, y: 3 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: -3 }}
+        transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
+        className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${
+          connected
+            ? "bg-white/70 text-blue-600 dark:bg-black/20 dark:text-blue-300"
+            : "bg-panel text-neutral-500 dark:text-neutral-400"
         }`}
-        strokeWidth={1.75}
-      />
-    </span>
+      >
+        <span className={`h-1.5 w-1.5 rounded-full ${connected ? "bg-blue-500 dark:bg-blue-400" : "bg-neutral-400"}`} />
+        {label}
+      </motion.span>
+    </AnimatePresence>
   );
 }
 
-/** The line between the two device nodes. Disconnected is a plain dashed line — it breathes
- *  gently while discovery is on (this Mac is actively listening for a phone), and sits fully
- *  still when discovery is off, matching the "Discovery off" copy below it. Connected swaps to a
- *  solid line with two small dots continuously crossing it in opposite directions, standing in
- *  for the sync traffic that's genuinely always flowing both ways on an active connection
- *  (notifications, clipboard, messages) rather than a one-off "transfer complete" animation. */
-function ConnectionLink({ connected, searching }: { connected: boolean; searching: boolean }) {
-  const dotShadow = "0 0 6px 1px rgba(16,185,129,0.55)";
+/** Static illustration: a laptop panel with the phone overlapping its corner, like a product
+ *  shot. Deliberately has no idle animation — only the check badge pops in once on connect. */
+function DevicesArt({ connected }: { connected: boolean }) {
   return (
-    <div className="relative mx-3 h-6 flex-1">
-      <motion.div
-        className={`absolute inset-x-0 top-1/2 h-px -translate-y-1/2 ${
-          connected ? "bg-emerald-500/40" : "border-t border-dashed border-neutral-300 dark:border-neutral-700"
-        }`}
-        animate={searching ? { opacity: [0.4, 1, 0.4] } : { opacity: 1 }}
-        transition={searching ? { duration: 1.8, repeat: Infinity, ease: "easeInOut" } : undefined}
-      />
-      {connected && (
-        <>
+    <div className="relative mr-2 hidden h-[120px] w-[190px] shrink-0 sm:block" aria-hidden>
+      <div className="absolute left-0 top-2 flex h-[92px] w-[140px] items-center justify-center rounded-2xl bg-panel shadow-soft">
+        <Laptop className={`h-10 w-10 ${connected ? "text-brand" : "text-neutral-400"}`} strokeWidth={1.5} />
+      </div>
+      <div className="absolute bottom-0 right-2 flex h-[100px] w-[62px] items-center justify-center rounded-[18px] bg-panel shadow-soft-hover">
+        <Smartphone className={`h-7 w-7 ${connected ? "text-brand" : "text-neutral-400"}`} strokeWidth={1.5} />
+      </div>
+      <AnimatePresence>
+        {connected && (
           <motion.span
-            className="absolute top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-emerald-500"
-            style={{ boxShadow: dotShadow }}
-            animate={{ left: ["0%", "100%"] }}
-            transition={{ duration: 1.6, repeat: Infinity, ease: "linear" }}
-          />
-          <motion.span
-            className="absolute top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-emerald-500"
-            style={{ boxShadow: dotShadow }}
-            animate={{ left: ["100%", "0%"] }}
-            transition={{ duration: 1.6, repeat: Infinity, ease: "linear", delay: 0.8 }}
-          />
-        </>
-      )}
+            initial={{ scale: 0.6, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 0.6, opacity: 0 }}
+            transition={{ type: "spring", duration: 0.35, bounce: 0.25 }}
+            className="absolute right-0 top-0 flex h-8 w-8 items-center justify-center rounded-full bg-blue-500 text-white shadow-soft"
+          >
+            <CheckCircle2 className="h-4.5 w-4.5" strokeWidth={2.5} />
+          </motion.span>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
 
 function QuickActionCard({
   icon: Icon,
-  tint,
   label,
   detail,
   onClick,
 }: {
   icon: LucideIcon;
-  tint: "cyan" | "emerald";
   label: string;
   detail: string;
   onClick: () => void;
 }) {
-  const tintClasses =
-    tint === "cyan"
-      ? "bg-cyan-500/10 text-cyan-600 dark:text-cyan-400"
-      : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400";
   return (
     <button
       onClick={onClick}
-      className="flex flex-col items-center gap-2 rounded-2xl border border-black/5 dark:border-white/10 bg-white dark:bg-neutral-900 py-5 text-center shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-soft-hover"
+      className="press group flex items-center gap-3 rounded-2xl p-2 text-left hover:bg-tile"
     >
-      <span className={`flex h-10 w-10 items-center justify-center rounded-full ${tintClasses}`}>
-        <Icon className="h-4.5 w-4.5" />
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-tile text-neutral-800 transition-colors group-hover:bg-mint group-hover:text-brand dark:text-neutral-200">
+        <Icon className="h-5 w-5" strokeWidth={1.9} />
       </span>
-      <span className="text-[13px] font-semibold text-neutral-900 dark:text-neutral-100">{label}</span>
-      <span className="text-xs text-neutral-500 dark:text-neutral-400">{detail}</span>
+      <span className="min-w-0">
+        <span className="block text-[13px] font-semibold text-neutral-900 dark:text-neutral-100">{label}</span>
+        <span className="block text-xs text-neutral-500 dark:text-neutral-400">{detail}</span>
+      </span>
     </button>
   );
 }
@@ -481,9 +468,9 @@ function PairedDeviceRow({
     <AnimatedListRow
       index={index}
       transition={{ duration: 0.18, ease: "easeOut" }}
-      className="flex items-center gap-3 rounded-2xl border border-black/5 dark:border-white/10 bg-white dark:bg-neutral-900 px-3 py-2.5 shadow-soft"
+      className="flex items-center gap-3 rounded-3xl border border-black/[0.04] dark:border-white/[0.05] bg-panel px-3 py-2.5 shadow-soft"
     >
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/[0.04] dark:bg-white/[0.06]">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-tile">
         <Smartphone className="h-4 w-4 text-neutral-400" strokeWidth={1.75} />
       </span>
       <div className="min-w-0 flex-1">

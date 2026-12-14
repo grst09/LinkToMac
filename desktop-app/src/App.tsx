@@ -44,16 +44,20 @@ function App() {
   }, [pendingSection]);
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-neutral-50 dark:bg-neutral-950">
+    <div className="flex h-screen w-screen overflow-hidden bg-canvas">
       <Sidebar selection={selection} onSelect={setSelection} />
-      <main className="relative flex-1 overflow-hidden">
+      {/* Content floats as one soft panel on the canvas — the same "panels on a tinted
+          background" structure as the design reference, rather than edge-to-edge chrome. */}
+      <main className="relative my-2.5 mr-2.5 flex-1 overflow-hidden rounded-panel bg-panel shadow-panel">
         <AnimatePresence initial={false}>
           <motion.div
             key={selection}
-            initial={{ opacity: 0, y: 10, scale: 0.99 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, position: "absolute", inset: 0 }}
-            transition={{ type: "spring", stiffness: 500, damping: 40 }}
+            // Section switches happen constantly, so this stays short and subtle: a small rise
+            // + fade in on a decelerating curve; the outgoing view just fades, faster than the
+            // incoming one appears, so the two never visibly fight.
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0, transition: { duration: 0.22, ease: [0.23, 1, 0.32, 1] } }}
+            exit={{ opacity: 0, position: "absolute", inset: 0, transition: { duration: 0.12, ease: "easeOut" } }}
             className="h-full"
           >
             {selection === "device" ? (

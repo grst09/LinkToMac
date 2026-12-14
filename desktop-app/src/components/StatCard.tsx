@@ -15,18 +15,15 @@ interface StatCardProps {
 export function StatCard({ icon: Icon, label, value, accent, highlighted }: StatCardProps) {
   return (
     <motion.div
-      whileHover={{ y: -2 }}
-      transition={{ type: "spring", stiffness: 400, damping: 30 }}
-      className={`rounded-2xl border p-4 shadow-soft transition-shadow hover:shadow-soft-hover ${
-        highlighted
-          ? `border-transparent ${accent.bg}`
-          : "border-black/5 dark:border-white/10 bg-white dark:bg-neutral-900"
-      }`}
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.24, ease: [0.23, 1, 0.32, 1] }}
+      className={`rounded-3xl p-4 ${highlighted ? accent.bg : "bg-tile"}`}
     >
-      <span className={`flex h-8 w-8 items-center justify-center rounded-full ${accent.bg}`}>
+      <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${highlighted ? "bg-panel" : "bg-panel"}`}>
         <Icon className={`h-4 w-4 ${accent.text}`} strokeWidth={2.25} />
       </span>
-      <p className="mt-3 text-2xl font-semibold tracking-tight text-neutral-900 dark:text-neutral-100">
+      <p className="mt-3 text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
         {value}
       </p>
       <p className="text-xs text-neutral-500 dark:text-neutral-400">{label}</p>

@@ -77,14 +77,14 @@ export function ContactDetailPanel({
           />
         </div>
 
-        <div className="w-full max-w-[360px] rounded-2xl border border-black/5 dark:border-white/10 bg-white dark:bg-neutral-900 shadow-soft">
+        <div className="w-full max-w-[360px] rounded-3xl border border-black/[0.04] dark:border-white/[0.05] bg-panel shadow-soft">
           <InfoRow label="phone" value={contact.phoneNumber} />
           {contact.email && <InfoRow label="email" value={contact.email} border />}
           {contact.organization && <InfoRow label="organization" value={contact.organization} border />}
         </div>
 
         {canEdit && (
-          <div className="w-full max-w-[360px] overflow-hidden rounded-2xl border border-black/5 dark:border-white/10 bg-white dark:bg-neutral-900 shadow-soft">
+          <div className="w-full max-w-[360px] overflow-hidden rounded-3xl border border-black/[0.04] dark:border-white/[0.05] bg-panel shadow-soft">
             <button
               onClick={onEdit}
               className="flex w-full items-center justify-between px-3 py-3 text-[13px] font-medium text-blue-600 dark:text-blue-400 hover:bg-black/[0.03] dark:hover:bg-white/[0.05] transition-colors"
@@ -189,7 +189,7 @@ export function ContactEditPanel({
         <button
           onClick={save}
           disabled={!canSave}
-          className="rounded-lg bg-blue-500 px-4 py-1.5 text-[13px] font-medium text-white disabled:opacity-40 hover:bg-blue-600 transition-colors"
+          className="rounded-full bg-blue-500 px-4 py-1.5 text-[13px] font-medium text-white disabled:opacity-40 hover:bg-blue-600 transition-colors"
         >
           {existing ? "Save" : "Create"}
         </button>
@@ -269,7 +269,7 @@ export function ConfirmDialog({
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ type: "spring", stiffness: 500, damping: 34 }}
         onClick={(e) => e.stopPropagation()}
-        className="w-80 rounded-2xl border border-black/5 dark:border-white/10 bg-white dark:bg-neutral-900 p-5 shadow-modal"
+        className="w-80 rounded-3xl border border-black/[0.04] dark:border-white/[0.05] bg-panel p-5 shadow-modal"
       >
         <div className="flex items-start justify-between">
           <h3 className="font-semibold text-neutral-900 dark:text-neutral-100">{title}</h3>

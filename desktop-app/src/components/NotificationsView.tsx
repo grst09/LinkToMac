@@ -76,7 +76,7 @@ function NotificationRow({ notification, index }: { notification: AppNotificatio
   return (
     <AnimatedListRow
       index={index}
-      className="flex gap-3 rounded-2xl border border-black/5 dark:border-white/10 bg-white dark:bg-neutral-900 p-3 shadow-soft"
+      className="flex gap-3 rounded-3xl border border-black/[0.04] dark:border-white/[0.05] bg-panel p-3 shadow-soft"
     >
       <NotificationIcon notification={notification} />
       <div className="min-w-0 flex-1">

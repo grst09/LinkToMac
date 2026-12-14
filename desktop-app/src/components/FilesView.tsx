@@ -1481,7 +1481,7 @@ function TextInputDialog({
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ type: "spring", stiffness: 500, damping: 34 }}
         onClick={(e) => e.stopPropagation()}
-        className="w-80 rounded-2xl border border-black/5 dark:border-white/10 bg-white dark:bg-neutral-900 p-5 shadow-modal"
+        className="w-80 rounded-3xl border border-black/[0.04] dark:border-white/[0.05] bg-panel p-5 shadow-modal"
       >
         <h3 className="font-semibold text-neutral-900 dark:text-neutral-100">{title}</h3>
         <input
@@ -1502,7 +1502,7 @@ function TextInputDialog({
           <button
             onClick={() => onConfirm(value)}
             disabled={!value.trim()}
-            className="rounded-lg bg-blue-500 px-3.5 py-1.5 text-[13px] font-medium text-white disabled:opacity-40 hover:bg-blue-600 transition-colors"
+            className="rounded-full bg-blue-500 px-3.5 py-1.5 text-[13px] font-medium text-white disabled:opacity-40 hover:bg-blue-600 transition-colors"
           >
             {confirmLabel}
           </button>

@@ -33,7 +33,7 @@ export function SegmentedControl<T extends string>({
 }: SegmentedControlProps<T>) {
   return (
     <div
-      className={`${fullWidth ? "flex" : "inline-flex"} items-center gap-0.5 rounded-lg bg-black/[0.04] dark:bg-white/[0.06] p-0.5`}
+      className={`${fullWidth ? "flex" : "inline-flex"} items-center gap-0.5 rounded-full bg-tile p-1`}
     >
       {options.map((option) => {
         const active = option.value === value;
@@ -43,9 +43,9 @@ export function SegmentedControl<T extends string>({
             key={option.value}
             onClick={() => onChange(option.value)}
             title={iconOnly ? option.label : undefined}
-            className={`relative flex items-center justify-center gap-1.5 rounded-md font-medium transition-colors ${
+            className={`press relative flex items-center justify-center gap-1.5 rounded-full font-semibold transition-colors ${
               fullWidth ? "flex-1" : ""
-            } ${iconOnly ? "p-1" : "px-3 py-1.5 text-[13px]"} ${
+            } ${iconOnly ? "p-1.5" : "px-3.5 py-1.5 text-[13px]"} ${
               active
                 ? "text-neutral-900 dark:text-neutral-100"
                 : "text-neutral-500 dark:text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200"
@@ -54,8 +54,8 @@ export function SegmentedControl<T extends string>({
             {active && (
               <motion.span
                 layoutId={layoutId}
-                className="absolute inset-0 rounded-md bg-white dark:bg-neutral-700 shadow-sm"
-                transition={{ type: "spring", stiffness: 500, damping: 40 }}
+                className="absolute inset-0 rounded-full bg-panel shadow-soft dark:bg-neutral-700"
+                transition={{ type: "spring", duration: 0.3, bounce: 0 }}
               />
             )}
             {Icon && <Icon className="relative h-3.5 w-3.5" strokeWidth={2.25} />}

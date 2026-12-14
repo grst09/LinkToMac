@@ -8,31 +8,29 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 private val LinkToMacDarkColors = darkColorScheme(
-    primary = LinkGreen,
-    onPrimary = LinkGreenOn,
-    primaryContainer = LinkGreenContainerDark,
-    onPrimaryContainer = LinkGreenOnContainerDark,
-    secondary = PureWhite, // the laptop's color in the dark-theme icon
-    onSecondary = NearBlack,
-    secondaryContainer = DarkSurfaceVariant,
-    onSecondaryContainer = PureWhite,
-    tertiary = LinkGreen,
-    onTertiary = LinkGreenOn,
-    background = NearBlack,
-    onBackground = NearWhite,
-    surface = DarkSurface,
-    onSurface = NearWhite,
-    surfaceVariant = DarkSurfaceVariant,
-    onSurfaceVariant = DarkOnSurfaceVariant,
-    outline = DarkOutline,
+    primary = MintGreen,
+    onPrimary = OnMintGreen,
+    primaryContainer = MintDark,
+    onPrimaryContainer = OnMintDark,
+    secondary = InkDark,
+    onSecondary = CanvasDark,
+    secondaryContainer = TileDark,
+    onSecondaryContainer = InkDark,
+    tertiary = MintGreen,
+    onTertiary = OnMintGreen,
+    background = CanvasDark,
+    onBackground = InkDark,
+    surface = PanelDark,
+    onSurface = InkDark,
+    surfaceVariant = TileDark,
+    onSurfaceVariant = InkMutedDark,
+    outline = OutlineDark,
+    outlineVariant = HairlineDark,
     error = ErrorDark,
     onError = OnErrorDark,
     errorContainer = ErrorContainerDark,
     onErrorContainer = OnErrorContainerDark,
-    // Card/Surface tonal elevation blends this into surface color — without an explicit
-    // override it defaults to Material's baseline purple, which has nothing to do with the
-    // app icon's palette.
-    surfaceTint = LinkGreen,
+    surfaceTint = Color.Transparent,
     surfaceContainerLowest = SurfaceContainerLowestDark,
     surfaceContainerLow = SurfaceContainerLowDark,
     surfaceContainer = SurfaceContainerDark,
@@ -40,34 +38,37 @@ private val LinkToMacDarkColors = darkColorScheme(
     surfaceContainerHighest = SurfaceContainerHighestDark,
     surfaceDim = SurfaceDimDark,
     surfaceBright = SurfaceBrightDark,
-    inverseSurface = NearWhite,
-    inverseOnSurface = NearBlack,
-    inversePrimary = Color(0xFF1B7A4A),
+    inverseSurface = InkDark,
+    inverseOnSurface = CanvasDark,
+    inversePrimary = ForestGreen,
 )
 
 private val LinkToMacLightColors = lightColorScheme(
-    primary = LinkGreen,
-    onPrimary = LinkGreenOn,
-    primaryContainer = LinkGreenContainerLight,
-    onPrimaryContainer = LinkGreenOnContainerLight,
-    secondary = Ink, // the laptop's color in the light-theme icon
-    onSecondary = PureWhite,
-    secondaryContainer = LightSurfaceVariant,
-    onSecondaryContainer = Ink,
-    tertiary = LinkGreen,
-    onTertiary = LinkGreenOn,
-    background = NearWhite,
-    onBackground = Ink,
-    surface = PureWhite,
-    onSurface = Ink,
-    surfaceVariant = LightSurfaceVariant,
-    onSurfaceVariant = LightOnSurfaceVariant,
-    outline = LightOutline,
+    primary = ForestGreen,
+    onPrimary = Color.White,
+    primaryContainer = MintLight,
+    onPrimaryContainer = OnMintLight,
+    secondary = InkLight,
+    onSecondary = Color.White,
+    secondaryContainer = TileLight,
+    onSecondaryContainer = InkLight,
+    tertiary = ForestGreen,
+    onTertiary = Color.White,
+    background = CanvasLight,
+    onBackground = InkLight,
+    surface = PanelLight,
+    onSurface = InkLight,
+    surfaceVariant = TileLight,
+    onSurfaceVariant = InkMutedLight,
+    outline = OutlineLight,
+    outlineVariant = HairlineLight,
     error = ErrorLight,
     onError = OnErrorLight,
     errorContainer = ErrorContainerLight,
     onErrorContainer = OnErrorContainerLight,
-    surfaceTint = LinkGreen,
+    // Transparent: tonal elevation shouldn't tint white panels at all — depth comes from the
+    // canvas/panel contrast and soft shadows, like the design reference.
+    surfaceTint = Color.Transparent,
     surfaceContainerLowest = SurfaceContainerLowestLight,
     surfaceContainerLow = SurfaceContainerLowLight,
     surfaceContainer = SurfaceContainerLight,
@@ -75,9 +76,9 @@ private val LinkToMacLightColors = lightColorScheme(
     surfaceContainerHighest = SurfaceContainerHighestLight,
     surfaceDim = SurfaceDimLight,
     surfaceBright = SurfaceBrightLight,
-    inverseSurface = Ink,
-    inverseOnSurface = NearWhite,
-    inversePrimary = LinkGreen,
+    inverseSurface = InkLight,
+    inverseOnSurface = CanvasLight,
+    inversePrimary = MintGreen,
 )
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
@@ -91,8 +92,7 @@ fun resolveDarkTheme(mode: ThemeMode): Boolean = when (mode) {
     ThemeMode.DARK -> true
 }
 
-/** App-wide theme built from the app icon's palette (assets/app-icon/README.md) — brand green
- *  fixed across modes, neutrals following the icon's own dark/light inversion. */
+/** App-wide soft-green theme — see Color.kt. */
 @Composable
 fun LinkToMacTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -101,6 +101,7 @@ fun LinkToMacTheme(
     MaterialTheme(
         colorScheme = if (darkTheme) LinkToMacDarkColors else LinkToMacLightColors,
         shapes = LinkToMacShapes,
+        typography = LinkToMacTypography,
         content = content
     )
 }

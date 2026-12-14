@@ -1,5 +1,11 @@
 package com.linktomac.ui.components
 
+import androidx.compose.foundation.layout.PaddingValues
+
+import androidx.compose.ui.graphics.graphicsLayer
+
+import androidx.compose.foundation.BorderStroke
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -72,23 +78,31 @@ fun LinkCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    // Soft panels: white (or dark panel) on the tinted canvas with a hairline edge and almost no
+    // shadow — the design reference gets its depth from canvas/panel contrast, not elevation.
     val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    val elevation = CardDefaults.cardElevation(defaultElevation = 5.dp, pressedElevation = 2.dp)
+    val elevation = CardDefaults.cardElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
+    val border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     if (onClick != null) {
+        val interactionSource = remember { MutableInteractionSource() }
+        val scale = rememberPressScale(interactionSource)
         Card(
             onClick = onClick,
-            modifier = modifier,
-            shape = MaterialTheme.shapes.medium,
+            modifier = modifier.graphicsLayer { scaleX = scale; scaleY = scale },
+            shape = MaterialTheme.shapes.large,
             colors = colors,
             elevation = elevation,
+            border = border,
+            interactionSource = interactionSource,
             content = content,
         )
     } else {
         Card(
             modifier = modifier,
-            shape = MaterialTheme.shapes.medium,
+            shape = MaterialTheme.shapes.large,
             colors = colors,
             elevation = elevation,
+            border = border,
             content = content,
         )
     }
@@ -98,12 +112,15 @@ fun LinkCard(
  *  anywhere reads as a physical press rather than the flat, instant color-swap Material's default
  *  ripple gives you on its own. */
 @Composable
-private fun rememberPressScale(interactionSource: MutableInteractionSource): Float {
+fun rememberPressScale(interactionSource: MutableInteractionSource, pressedScale: Float = 0.97f): Float {
     val pressed by interactionSource.collectIsPressedAsState()
+    // Quick and critically damped: a press should register instantly and settle without
+    // wobbling. (The previous low-stiffness bouncy spring lagged behind the finger and kept
+    // oscillating after release, which read as sluggish rather than tactile.)
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.96f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
-        label = "buttonPressScale",
+        targetValue = if (pressed) pressedScale else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow * 2),
+        label = "pressScale",
     )
     return scale
 }
@@ -125,6 +142,8 @@ fun PillButton(
         enabled = enabled,
         shape = RoundedCornerShape(50),
         colors = colors,
+        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+        contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp),
         interactionSource = interactionSource,
         content = content,
     )
@@ -159,7 +178,7 @@ fun BadgePill(text: String, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(50))
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(horizontal = 10.dp, vertical = 4.dp)
     ) {
         Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -182,8 +201,8 @@ fun AppHeader(
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
+                .size(44.dp)
+                .clip(RoundedCornerShape(16.dp))
                 .background(iconContainerColor),
             contentAlignment = Alignment.Center,
         ) {
@@ -191,7 +210,7 @@ fun AppHeader(
                 leadingIcon,
                 contentDescription = null,
                 tint = iconTint,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(22.dp),
             )
         }
         Spacer(Modifier.width(12.dp))
@@ -202,7 +221,7 @@ fun AppHeader(
             // and grows back to full size the moment there's room for it again.
             AutoSizeText(
                 text = title,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             if (subtitle != null) {
@@ -288,7 +307,7 @@ fun <T> SlidingSegmentedControl(
             .fillMaxWidth()
             .height(height)
             .clip(RoundedCornerShape(50))
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(4.dp)
     ) {
         val segmentWidth = maxWidth / options.size.coerceAtLeast(1)
@@ -349,8 +368,8 @@ fun InfoCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(12.dp))
                         .background(MaterialTheme.colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center,
                 ) {

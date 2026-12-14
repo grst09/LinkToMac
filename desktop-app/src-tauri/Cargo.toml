@@ -47,3 +47,8 @@ tauri-plugin-autostart = "2"
 tauri-plugin-shell = "2.3.5"
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# Already pulled in by arboard; used directly for NSPasteboard.changeCount so the clipboard poll
+# loop can skip unchanged ticks without copying the clipboard's contents every second.
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSPasteboard"] }

@@ -104,8 +104,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.linktomac.net.NoteEntry
-import com.linktomac.ui.theme.AccentYellow
-import com.linktomac.ui.theme.AccentYellowOn
 import com.linktomac.storage.NoteStore
 import com.linktomac.ui.components.AppHeader
 import com.linktomac.ui.components.LinkCard
@@ -380,8 +378,8 @@ private fun NotesGrid(
                         title = "Notes",
                         subtitle = "${notes.size} ${if (notes.size == 1) "note" else "notes"}",
                         modifier = Modifier.weight(1f),
-                        iconContainerColor = AccentYellow.copy(alpha = 0.3f),
-                        iconTint = AccentYellowOn,
+                        iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
                         trailing = {
                             // Same pill treatment as the editor's own toolbar groups (see
                             // NoteEditor) rather than two bare icons loose on the header, and
@@ -475,8 +473,8 @@ private fun NotesGrid(
 
         FloatingActionButton(
             onClick = onCreateClick,
-            containerColor = AccentYellow,
-            contentColor = AccentYellowOn,
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
             modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp)
         ) {
             Icon(Icons.Filled.Add, contentDescription = "New note")
@@ -555,7 +553,7 @@ private fun NoteCard(note: NoteEntry, selected: Boolean = false, onClick: () -> 
     // accent — see the FAB/nav icon), not the app-wide green `primary`: this section reads as one
     // consistent color scheme rather than mixing in the global accent.
     val cardModifier = if (selected) {
-        Modifier.fillMaxWidth().border(2.dp, AccentYellow, MaterialTheme.shapes.medium)
+        Modifier.fillMaxWidth().border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium)
     } else {
         Modifier.fillMaxWidth()
     }
@@ -586,7 +584,7 @@ private fun NoteCard(note: NoteEntry, selected: Boolean = false, onClick: () -> 
                     Icon(
                         Icons.Filled.PushPin,
                         contentDescription = "Pinned",
-                        tint = AccentYellow,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(14.dp)
                     )
                 }
@@ -1100,7 +1098,7 @@ private fun FormattingToolbarButton(icon: ImageVector, label: String, active: Bo
         Icon(
             icon,
             contentDescription = label,
-            tint = if (active) AccentYellow else MaterialTheme.colorScheme.onSurfaceVariant
+            tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }

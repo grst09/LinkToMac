@@ -266,7 +266,7 @@ function ClipboardRow({
       className={`flex items-start gap-3 rounded-2xl border p-3 shadow-soft transition-colors ${
         selected
           ? "border-blue-500/30 bg-blue-500/[0.06] dark:bg-blue-400/[0.08]"
-          : "border-black/5 dark:border-white/10 bg-white dark:bg-neutral-900"
+          : "border-black/5 dark:border-white/10 bg-panel"
       }`}
     >
       <TypeBadge entry={entry} />

@@ -25,7 +25,7 @@ use uuid::Uuid;
 use crate::net::server::{send_to_active, AppState};
 use crate::protocol::envelope::{ClipboardImageUpdatePayload, ClipboardUpdatePayload};
 
-const POLL_INTERVAL: Duration = Duration::from_secs(1);
+const POLL_INTERVAL: Duration = Duration::from_millis(750);
 /// Caps the in-memory/UI history, not the sync itself — this is a browsing convenience, not a
 /// durability guarantee (nothing here persists across a restart, matching `clipboard_last_synced`
 /// not persisting either).
@@ -89,13 +89,55 @@ async fn record_history(state: &Arc<AppState>, text: String, image_base64: Optio
     let _ = state.app_handle.emit("clipboard-history-updated", ordered(&history));
 }
 
+/// Sync runs only when both the Mac's own setting and the phone's Clipboard toggle (pushed via
+/// `syncSettings`) are on — previously the phone's toggle was ignored here, so the Mac kept
+/// pushing copies (and recording history) for a category the user had switched off.
+async fn sync_enabled(state: &AppState) -> bool {
+    state.settings.lock().await.get().clipboard_sync_enabled
+        && state.sync_settings.lock().await.clipboard_enabled
+}
+
+/// Sends a local copy to the phone, or parks it in `clipboard_pending` when nobody is
+/// connected so `flush_pending` can deliver it on the next connection.
+async fn push_or_park<T: Serialize>(state: &Arc<AppState>, message_type: &str, payload: &T) {
+    match send_to_active(state, message_type, payload).await {
+        Ok(()) => *state.clipboard_pending.lock().await = None,
+        Err(e) => {
+            tracing::debug!("clipboard: not connected, parking {} for later: {}", message_type, e);
+            if let Ok(value) = serde_json::to_value(payload) {
+                *state.clipboard_pending.lock().await = Some((message_type.to_string(), value));
+            }
+        }
+    }
+}
+
+/// Called once a connection finishes its handshake.
+pub async fn flush_pending(state: Arc<AppState>) {
+    // Give the phone a beat to send its `syncSettings` first, so a disabled toggle is honored.
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    if !sync_enabled(&state).await {
+        return;
+    }
+    let pending = state.clipboard_pending.lock().await.take();
+    if let Some((message_type, payload)) = pending {
+        if let Err(e) = send_to_active(&state, &message_type, &payload).await {
+            tracing::debug!("clipboard: flush failed, re-parking: {}", e);
+            *state.clipboard_pending.lock().await = Some((message_type, payload));
+        } else {
+            tracing::info!("clipboard: delivered copy made while disconnected");
+        }
+    }
+}
+
 /// Applies a `clipboard.update` received from the phone. Sets `clipboard_last_synced` *before*
 /// writing to the system clipboard so the next local poll doesn't treat this write as a new
 /// local copy and echo it straight back — matches `applyRemoteUpdate`'s ordering exactly.
 pub async fn apply_remote_update(state: &Arc<AppState>, text: String) {
-    if !state.settings.lock().await.get().clipboard_sync_enabled {
+    if !sync_enabled(state).await {
         return;
     }
+    // The phone's copy is newer than anything we parked while it was away.
+    *state.clipboard_pending.lock().await = None;
     {
         let mut last = state.clipboard_last_synced.lock().await;
         if last.as_deref() == Some(text.as_str()) {
@@ -103,6 +145,10 @@ pub async fn apply_remote_update(state: &Arc<AppState>, text: String) {
         }
         *last = Some(text.clone());
     }
+    // The clipboard now holds text, so the image slot no longer describes it — clearing it
+    // lets the same image be synced again later (otherwise copying image A, text, then image
+    // A again would be silently dropped as a "duplicate").
+    *state.clipboard_last_synced_image.lock().await = None;
     record_history(state, text.clone(), None, "android").await;
 
     let result = tokio::task::spawn_blocking({
@@ -131,9 +177,10 @@ pub async fn apply_remote_update(state: &Arc<AppState>, text: String) {
 /// bytes a moment later, sees that as "a new local change" that was never actually made, and
 /// pushes it right back — repeating every second, forever.
 pub async fn apply_remote_image_update(state: &Arc<AppState>, image_base64: String) {
-    if !state.settings.lock().await.get().clipboard_sync_enabled {
+    if !sync_enabled(state).await {
         return;
     }
+    *state.clipboard_pending.lock().await = None;
     let png_bytes = match BASE64.decode(&image_base64) {
         Ok(bytes) => bytes,
         Err(e) => {
@@ -166,6 +213,7 @@ pub async fn apply_remote_image_update(state: &Arc<AppState>, image_base64: Stri
         }
         *last = Some(raw_pixels.clone());
     }
+    *state.clipboard_last_synced.lock().await = None;
     record_history(state, IMAGE_ENTRY_LABEL.to_string(), Some(image_base64), "android").await;
 
     let result = tokio::task::spawn_blocking(move || -> anyhow::Result<()> {
@@ -188,12 +236,22 @@ pub async fn apply_remote_image_update(state: &Arc<AppState>, image_base64: Stri
 /// Runs forever — spawned once at startup alongside the WebSocket server. Polling (not a
 /// change-notification callback) because none exists on either target platform; see module doc.
 pub async fn run_poll_loop(state: Arc<AppState>) {
+    let mut last_change_count: Option<isize> = None;
     loop {
         tokio::time::sleep(POLL_INTERVAL).await;
 
-        if !state.settings.lock().await.get().clipboard_sync_enabled {
+        if !sync_enabled(&state).await {
             continue;
         }
+
+        // Cheap "did anything change?" check before touching the clipboard's contents. Without
+        // it, an image sitting on the clipboard meant copying its full pixel buffer (tens of MB
+        // for a retina screenshot) and comparing it, every tick, forever.
+        let change_count = pasteboard_change_count();
+        if change_count.is_some() && change_count == last_change_count {
+            continue;
+        }
+        last_change_count = change_count;
 
         let text_result = tokio::task::spawn_blocking(|| arboard::Clipboard::new()?.get_text()).await;
         match text_result {
@@ -205,6 +263,7 @@ pub async fn run_poll_loop(state: Arc<AppState>) {
                     }
                     *last = Some(text.clone());
                 }
+                *state.clipboard_last_synced_image.lock().await = None;
                 record_history(&state, text.clone(), None, "mac").await;
 
                 tracing::info!("clipboard: local change detected, pushing to phone: {:.40}", text);
@@ -213,10 +272,7 @@ pub async fn run_poll_loop(state: Arc<AppState>) {
                     source_device_id: state.identity.device_id.clone(),
                     timestamp: now_millis(),
                 };
-                if let Err(e) = send_to_active(&state, "clipboard.update", &payload).await {
-                    // Not connected — expected most of the time this loop runs, not a warning.
-                    tracing::debug!("clipboard: no active connection to send update to: {}", e);
-                }
+                push_or_park(&state, "clipboard.update", &payload).await;
                 continue;
             }
             Ok(Ok(_empty)) => continue,
@@ -265,6 +321,7 @@ pub async fn run_poll_loop(state: Arc<AppState>) {
             }
             *last = Some(raw_pixels.clone());
         }
+        *state.clipboard_last_synced.lock().await = None;
 
         let encode_result = tokio::task::spawn_blocking(move || -> anyhow::Result<Vec<u8>> {
             let buffer: ImageBuffer<Rgba<u8>, _> = ImageBuffer::from_raw(width, height, raw_pixels)
@@ -295,10 +352,20 @@ pub async fn run_poll_loop(state: Arc<AppState>) {
             source_device_id: state.identity.device_id.clone(),
             timestamp: now_millis(),
         };
-        if let Err(e) = send_to_active(&state, "clipboard.updateImage", &payload).await {
-            tracing::debug!("clipboard: no active connection to send image update to: {}", e);
-        }
+        push_or_park(&state, "clipboard.updateImage", &payload).await;
     }
+}
+
+#[cfg(target_os = "macos")]
+fn pasteboard_change_count() -> Option<isize> {
+    #[allow(unused_unsafe)]
+    let count = unsafe { objc2_app_kit::NSPasteboard::generalPasteboard().changeCount() };
+    Some(count)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn pasteboard_change_count() -> Option<isize> {
+    None
 }
 
 fn now_millis() -> f64 {

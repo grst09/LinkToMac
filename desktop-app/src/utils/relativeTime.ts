@@ -12,8 +12,7 @@ export function relativeTime(epochMillis: number): string {
 }
 
 /** Clock-face time ("10:20 AM") for a message bubble's timestamp — shared by the SMS and
- *  WhatsApp conversation views, whose message timestamps arrive in different units (SMS: epoch
- *  ms; WhatsApp/Baileys: epoch seconds) — callers normalize to ms before calling this. */
+ *  conversation views. Expects epoch milliseconds. */
 export function formatClockTime(epochMillis: number): string {
   return new Date(epochMillis).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }

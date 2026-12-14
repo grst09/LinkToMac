@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { RefreshCw, SquarePen, MessageCircle, SmartphoneNfc, Send, MessageSquare } from "lucide-react";
+import { RefreshCw, SquarePen, MessageCircle, SmartphoneNfc, Send } from "lucide-react";
 import { SectionHeader } from "./SectionHeader";
 import { SearchBar } from "./SearchBar";
 import { ResizableDivider } from "./ResizableDivider";
 import { InitialsAvatar } from "./InitialsAvatar";
-import { SegmentedControl } from "./SegmentedControl";
-import { WhatsAppChatList, WhatsAppConversation, WhatsAppLinkCard } from "./WhatsAppPanes";
 import { sectionMeta } from "../theme/sections";
 import {
   initMessagesListeners,
@@ -18,22 +16,14 @@ import {
 } from "../store/messages";
 import { displayNameForAddress, initContactsListeners, useContactsStore } from "../store/contacts";
 import { useNavigationStore, clearPendingMessageAddress } from "../store/navigation";
-import { initWhatsappListeners, useWhatsappStore } from "../store/whatsapp";
 import { groupIntoBursts } from "../utils/messageGrouping";
 import { formatClockTime } from "../utils/relativeTime";
-
-type MessagesSubTab = "sms" | "whatsapp";
 
 export function MessagesView() {
   const { threads, loaded } = useMessagesStore();
   useContactsStore((s) => s.contacts); // re-render when contacts arrive, so names resolve
   const pendingAddress = useNavigationStore((s) => s.pendingMessageAddress);
-  const waChats = useWhatsappStore((s) => s.chats);
-  const waLinkStatus = useWhatsappStore((s) => s.linkStatus);
-
-  const [subTab, setSubTab] = useState<MessagesSubTab>("sms");
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
-  const [selectedWaChatId, setSelectedWaChatId] = useState<string | null>(null);
   const [searchText, setSearchText] = useState("");
   const [listWidth, setListWidth] = useState(280);
   const [composing, setComposing] = useState<{ address: string } | null>(null);
@@ -41,7 +31,6 @@ export function MessagesView() {
   useEffect(() => {
     initMessagesListeners();
     initContactsListeners();
-    initWhatsappListeners();
   }, []);
 
   // Matches MessagesView.swift's dual-hook comment: handle a pending address both on mount
@@ -60,16 +49,10 @@ export function MessagesView() {
   }, [pendingAddress, threads]);
 
   useEffect(() => {
-    if (subTab === "sms" && !selectedThreadId && !composing && threads.length > 0) {
+    if (!selectedThreadId && !composing && threads.length > 0) {
       setSelectedThreadId(threads[0].threadId);
     }
-  }, [subTab, threads, selectedThreadId, composing]);
-
-  useEffect(() => {
-    if (subTab === "whatsapp" && !selectedWaChatId && waChats.length > 0) {
-      setSelectedWaChatId(waChats[0].id);
-    }
-  }, [subTab, waChats, selectedWaChatId]);
+  }, [threads, selectedThreadId, composing]);
 
   const filteredThreads = useMemo(() => {
     if (!searchText.trim()) return threads;
@@ -86,20 +69,14 @@ export function MessagesView() {
   }, [threads, searchText]);
 
   const selectedThread = threads.find((t) => t.threadId === selectedThreadId) ?? null;
-  const selectedWaChat = waChats.find((c) => c.id === selectedWaChatId) ?? null;
-  const waConnected = waLinkStatus === "open";
 
   return (
     <div className="flex h-full flex-col">
       <SectionHeader
         section={sectionMeta("messages")}
-        subtitle={
-          subTab === "sms"
-            ? `${threads.length} conversation${threads.length === 1 ? "" : "s"}`
-            : `${waChats.length} chat${waChats.length === 1 ? "" : "s"}`
-        }
+        subtitle={`${threads.length} conversation${threads.length === 1 ? "" : "s"}`}
         trailing={
-          subTab === "sms" ? (
+          (
             <div className="flex gap-1.5">
               <button
                 onClick={() => refreshMessages()}
@@ -119,26 +96,13 @@ export function MessagesView() {
                 <SquarePen className="h-3.5 w-3.5" />
               </button>
             </div>
-          ) : undefined
+          )
         }
       />
 
       <div className="flex flex-1 overflow-hidden">
         <div className="flex flex-col" style={{ width: listWidth }}>
-          <div className="p-2">
-            <SegmentedControl
-              layoutId="messages-subtab"
-              fullWidth
-              value={subTab}
-              onChange={setSubTab}
-              options={[
-                { value: "sms", label: "SMS", icon: MessageSquare },
-                { value: "whatsapp", label: "WhatsApp", icon: MessageCircle },
-              ]}
-            />
-          </div>
-          {subTab === "sms" ? (
-            <>
+          <>
               <SearchBar value={searchText} onChange={setSearchText} placeholder="Search conversations" />
               <div className="flex-1 overflow-y-auto">
                 {!loaded ? null : threads.length === 0 ? (
@@ -161,23 +125,13 @@ export function MessagesView() {
                   </ul>
                 )}
               </div>
-            </>
-          ) : (
-            <div className="flex-1 overflow-y-auto">
-              {waConnected ? (
-                <WhatsAppChatList selectedChatId={selectedWaChatId} onSelect={setSelectedWaChatId} />
-              ) : (
-                <EmptyState icon={MessageCircle} text="Not linked" />
-              )}
-            </div>
-          )}
+          </>
         </div>
 
         <ResizableDivider width={listWidth} onWidthChange={setListWidth} minWidth={200} maxWidth={460} />
 
         <div className="flex-1 overflow-hidden">
-          {subTab === "sms" ? (
-            composing ? (
+          {composing ? (
               <ComposeView
                 initialAddress={composing.address}
                 onSend={async (address, body) => {
@@ -189,13 +143,6 @@ export function MessagesView() {
               />
             ) : selectedThread ? (
               <ConversationView thread={selectedThread} onSend={(body) => sendSms(selectedThread.address, body)} />
-            ) : (
-              <EmptyDetail />
-            )
-          ) : !waConnected ? (
-            <WhatsAppLinkCard />
-          ) : selectedWaChat ? (
-            <WhatsAppConversation chat={selectedWaChat} />
           ) : (
             <EmptyDetail />
           )}
@@ -239,8 +186,8 @@ function ThreadRow({
     <li className="px-2">
       <button
         onClick={onClick}
-        className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-left transition-colors ${
-          selected ? "bg-blue-500/10 dark:bg-blue-400/10 shadow-soft" : "hover:bg-black/[0.03] dark:hover:bg-white/[0.05]"
+        className={`press flex w-full items-center gap-2.5 rounded-2xl px-2.5 py-2.5 text-left ${
+          selected ? "bg-mint" : "hover:bg-tile"
         }`}
       >
         <InitialsAvatar name={name} diameter={38} />
@@ -284,7 +231,7 @@ function MessageInput({
   }
 
   return (
-    <div className="flex items-end gap-2 border-t border-black/5 dark:border-white/10 p-3">
+    <div className="flex items-end gap-2 p-3">
       <textarea
         value={draft}
         autoFocus={autoFocus}
@@ -297,12 +244,12 @@ function MessageInput({
         }}
         placeholder="Message"
         rows={1}
-        className="flex-1 resize-none rounded-lg border border-black/10 dark:border-white/15 bg-transparent px-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+        className="flex-1 resize-none rounded-[20px] bg-tile px-4 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-blue-500/30"
       />
       <button
         onClick={send}
         disabled={!trimmed}
-        className="rounded-lg bg-blue-500 p-2 text-white disabled:opacity-40 hover:bg-blue-600 transition-colors"
+        className="press rounded-full bg-blue-500 p-2.5 text-white disabled:opacity-40 hover:bg-blue-600"
       >
         <Send className="h-4 w-4" />
       </button>
@@ -387,12 +334,14 @@ function ConversationView({ thread, onSend }: { thread: SmsThread; onSend: (body
                 {burst.map((m) => (
                   <motion.div
                     key={m.id}
-                    initial={{ opacity: 0, y: 4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className={`max-w-[340px] rounded-2xl px-3.5 py-2 text-[13px] shadow-soft ${
+                    initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+                    style={{ transformOrigin: outgoing ? "bottom right" : "bottom left" }}
+                    className={`max-w-[340px] select-text rounded-[20px] px-3.5 py-2 text-[13px] ${
                       outgoing
                         ? "bg-blue-500 text-white"
-                        : "border border-black/5 bg-white text-neutral-900 dark:border-white/10 dark:bg-neutral-800 dark:text-neutral-100"
+                        : "bg-tile text-neutral-900 dark:text-neutral-100"
                     }`}
                   >
                     {m.body}

@@ -1,5 +1,13 @@
 package com.linktomac.ui
 
+import com.linktomac.ui.components.rememberPressScale
+import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.clickable
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.EaseOutQuint
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -87,7 +95,6 @@ import com.linktomac.ui.components.LinkCard
 import com.linktomac.ui.components.ListItemCard
 import com.linktomac.ui.components.PillButton
 import com.linktomac.ui.components.PillOutlinedButton
-import com.linktomac.ui.theme.NearBlack
 
 @Composable
 fun PairingScreen(
@@ -202,26 +209,41 @@ fun PairingScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 16.dp)
             ) {
-                HeroCard(paired = paired, connectionState = connectionState)
+                GreetingHeader(onScanRequested = onScanRequested)
+
+                Spacer(Modifier.height(18.dp))
+
+                HeroCard(
+                    paired = paired,
+                    macName = macName,
+                    connectionState = connectionState,
+                    onScanRequested = onScanRequested,
+                    onReconnect = onReconnect,
+                    onOpenSyncOptions = { showSyncOptions = true },
+                )
+
+                if (paired) {
+                    Spacer(Modifier.height(14.dp))
+                    StaggeredEntrance(delayMillis = 60) {
+                        SyncTilesRow(options = syncOptions(), onOpen = { showSyncOptions = true })
+                    }
+                }
 
                 Spacer(Modifier.height(24.dp))
 
                 StaggeredEntrance(delayMillis = 90) {
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Laptop, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Spacer(Modifier.width(8.dp))
-                            Text("Paired Device", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primaryContainer)
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
-                            ) {
+                            Text("Paired device", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                            if (paired) {
                                 Text(
-                                    if (paired) "1" else "0",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    "Manage",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .clickable { showSyncOptions = true }
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
                             }
                         }
@@ -281,7 +303,7 @@ fun PairingScreen(
                         AnimatedVisibility(visible = anyPermissionMissing) {
                             Column {
                                 Spacer(Modifier.height(24.dp))
-                                Text("Setup", style = MaterialTheme.typography.titleMedium)
+                                Text("Setup", style = MaterialTheme.typography.titleLarge)
                                 Spacer(Modifier.height(12.dp))
                             }
                         }
@@ -379,7 +401,9 @@ private fun StaggeredEntrance(delayMillis: Int = 0, content: @Composable Animate
     }
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(500)) + slideInVertically(tween(500)) { it / 4 },
+        // Short and decelerating: content should feel like it settles into place, not drift in.
+        enter = fadeIn(tween(260, easing = EaseOutQuint)) +
+            slideInVertically(tween(320, easing = EaseOutQuint)) { 24 },
         // Explicit, non-size-based exit — `visible` above only ever goes false→true, so this
         // never actually plays, but AnimatedVisibility shares one SizeTransform across *both*
         // directions, and its default exit (shrinkOut()) is size-based. Left implicit, that alone
@@ -393,58 +417,189 @@ private fun StaggeredEntrance(delayMillis: Int = 0, content: @Composable Animate
     )
 }
 
+/** "Hello, Tega"-style top row: app icon as the avatar, a greeting, and a round scan button. */
 @Composable
-private fun HeroCard(paired: Boolean, connectionState: ConnectionState) {
+private fun GreetingHeader(onScanRequested: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        // The launcher icon is an adaptive icon, which painterResource can't load — its
+        // foreground layer is drawn over the same background color instead (scaled 1.5x to
+        // cancel the adaptive-icon safe-zone inset).
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(Color(0xFF0A0A0A)), // ic_launcher_background.xml
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = painterResource(R.mipmap.ic_launcher_foreground),
+                contentDescription = "LinkToMac",
+                modifier = Modifier.size(48.dp).scale(1.5f),
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Hello there", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
+            Text(
+                "Your phone, on your Mac",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        val interactionSource = remember { MutableInteractionSource() }
+        val scale = rememberPressScale(interactionSource, pressedScale = 0.92f)
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .graphicsLayer { scaleX = scale; scaleY = scale }
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surface)
+                .clickable(interactionSource = interactionSource, indication = null, onClick = onScanRequested),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Filled.QrCodeScanner,
+                contentDescription = "Scan pairing code",
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+    }
+}
+
+/** Mint banner — the reference's "Free delivery on refills" card: headline + one pill CTA on
+ *  the left, a static device illustration on the right. Static on purpose: the only motion is
+ *  the status text cross-fading when the connection actually changes. */
+@Composable
+private fun HeroCard(
+    paired: Boolean,
+    macName: String?,
+    connectionState: ConnectionState,
+    onScanRequested: () -> Unit,
+    onReconnect: () -> Unit,
+    onOpenSyncOptions: () -> Unit,
+) {
+    val connected = connectionState is ConnectionState.Connected
+    val container by animateColorAsState(
+        targetValue = if (connected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+        animationSpec = tween(300, easing = EaseOutQuint),
+        label = "heroContainer",
+    )
     StaggeredEntrance {
-        // A real tile, matching every other section on this screen (Paired Device, Setup) rather
-        // than sitting loose on the page background — depth here comes from the tile's own
-        // elevation, same as everywhere else, not from a color glow behind the icon.
-        LinkCard(modifier = Modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp))
+                .background(container)
+                .padding(22.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        when {
+                            connected -> "Linked to"
+                            paired -> "Paired with"
+                            else -> "Get started"
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        if (paired) (macName ?: "Your Mac") else "Link your Mac",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = if (connected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    StatusPill(paired = paired, connectionState = connectionState)
+                    Spacer(Modifier.height(16.dp))
+                    when {
+                        !paired -> PillButton(onClick = onScanRequested) { Text("Scan code") }
+                        connected -> PillButton(onClick = onOpenSyncOptions) { Text("Sync options") }
+                        connectionState is ConnectionState.Connecting -> {}
+                        else -> PillButton(onClick = onReconnect) { Text("Reconnect") }
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                DevicesIllustration(connected = connected)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DevicesIllustration(connected: Boolean) {
+    val tint = if (connected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    val tile = if (connected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant
+    Box(Modifier.size(width = 112.dp, height = 104.dp)) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .size(width = 88.dp, height = 64.dp)
+                .shadow(2.dp, RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(16.dp))
+                .background(tile),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Filled.Laptop, contentDescription = null, tint = tint, modifier = Modifier.size(30.dp)) }
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .size(width = 44.dp, height = 72.dp)
+                .shadow(6.dp, RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(14.dp))
+                .background(tile),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Filled.PhoneAndroid, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp)) }
+    }
+}
+
+/** The reference's category row (Refills / Vitamins / Pain / First aid), applied to what this
+ *  app actually syncs. A tile is mint when that category is on, plain when it's off. */
+@Composable
+private fun SyncTilesRow(options: Map<SyncCategory, Boolean>, onOpen: () -> Unit) {
+    val shown = listOf(SyncCategory.NOTIFICATIONS, SyncCategory.CALLS_AND_MESSAGES, SyncCategory.PHOTOS, SyncCategory.CLIPBOARD)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(horizontal = 8.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+    ) {
+        shown.forEach { category ->
+            val (icon, label, _) = syncCategoryDisplay(category)
+            val on = options[category] ?: true
+            val interactionSource = remember { MutableInteractionSource() }
+            val scale = rememberPressScale(interactionSource, pressedScale = 0.94f)
             Column(
-                modifier = Modifier.fillMaxWidth().padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .graphicsLayer { scaleX = scale; scaleY = scale }
+                    .clickable(interactionSource = interactionSource, indication = null, onClick = onOpen)
+                    .padding(4.dp),
             ) {
-                // The launcher icon is an adaptive-icon (background layer + foreground layer,
-                // composed by the OS at install time) — `painterResource` can't load that XML
-                // format directly ("Only VectorDrawables and rasterized asset types are
-                // supported"), so its two layers are recomposed here by hand: the same solid
-                // background color from ic_launcher_background.xml, with the foreground PNG drawn
-                // over it. The foreground bakes in an adaptive-icon safe-zone inset (content only
-                // fills the center ~66% of the canvas), hence the 1.5x scale to fill this box
-                // edge-to-edge instead of showing that padding as dead space. No color glow behind
-                // it — sitting directly on this tile's own surface is what makes it read as
-                // belonging here rather than floating on a mismatched patch of color.
                 Box(
                     modifier = Modifier
-                        .size(72.dp)
-                        .shadow(elevation = 8.dp, shape = RoundedCornerShape(22.dp))
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(NearBlack),
+                        .size(60.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Image(
-                        painter = painterResource(R.mipmap.ic_launcher_foreground),
-                        contentDescription = "LinkToMac",
-                        modifier = Modifier.size(72.dp).scale(1.5f),
+                    Icon(
+                        icon,
+                        contentDescription = null,
+                        tint = if (on) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp),
                     )
                 }
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
-                    "LinkToMac",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
+                    if (category == SyncCategory.CALLS_AND_MESSAGES) "Messages" else label,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
+                    maxLines = 1,
                 )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "Mirror notifications, calls, and files with your Mac.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(16.dp))
-                StatusPill(paired = paired, connectionState = connectionState)
             }
         }
     }
@@ -469,7 +624,7 @@ private fun StatusPill(paired: Boolean, connectionState: ConnectionState) {
         initialValue = 0.35f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(700, easing = LinearEasing),
+            animation = tween(900, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "statusPulseAlpha"
@@ -478,8 +633,8 @@ private fun StatusPill(paired: Boolean, connectionState: ConnectionState) {
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .background(colors.surfaceContainerHighest)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .background(colors.surface.copy(alpha = 0.75f))
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -489,8 +644,12 @@ private fun StatusPill(paired: Boolean, connectionState: ConnectionState) {
                 .background(dotColor.copy(alpha = if (pulsing) pulseAlpha else 1f))
         )
         Spacer(Modifier.width(8.dp))
-        AnimatedContent(targetState = text, label = "statusText") { label ->
-            Text(label, style = MaterialTheme.typography.labelLarge, color = colors.onSurface)
+        AnimatedContent(
+            targetState = if (text.startsWith("Connected to")) "Connected" else text,
+            transitionSpec = { fadeIn(tween(180)).togetherWith(fadeOut(tween(100))) },
+            label = "statusText",
+        ) { label ->
+            Text(label, style = MaterialTheme.typography.labelMedium, color = colors.onSurface)
         }
     }
 }
@@ -512,7 +671,7 @@ private fun PairedDeviceRow(
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .clip(CircleShape)
+                    .clip(RoundedCornerShape(16.dp))
                     .background(
                         if (connected) MaterialTheme.colorScheme.primaryContainer
                         else MaterialTheme.colorScheme.surfaceVariant
@@ -539,10 +698,10 @@ private fun PairedDeviceRow(
         },
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Reconnect lives on the banner above (its primary action when disconnected), so
+            // this row only offers it while a connection is up — to drop it.
             if (busy) {
-                PillButton(onClick = onDisconnect) { Text("Disconnect") }
-            } else {
-                PillButton(onClick = onReconnect) { Text("Reconnect") }
+                PillOutlinedButton(onClick = onDisconnect) { Text("Disconnect") }
             }
             PillOutlinedButton(
                 onClick = onForget,
@@ -606,9 +765,9 @@ private fun SyncOptionRow(category: SyncCategory, enabled: Boolean, onToggle: (B
         leading = {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)

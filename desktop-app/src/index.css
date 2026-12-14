@@ -3,20 +3,95 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Avenir, Helvetica, Arial, sans-serif;
+  --font-sans: "Plus Jakarta Sans Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Avenir, Helvetica, Arial, sans-serif;
 
-  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 20px -8px rgb(0 0 0 / 0.10);
-  --shadow-soft-hover: 0 2px 4px rgb(0 0 0 / 0.06), 0 12px 28px -8px rgb(0 0 0 / 0.16);
-  --shadow-modal: 0 4px 12px rgb(0 0 0 / 0.10), 0 24px 48px -12px rgb(0 0 0 / 0.28);
+  /* ── Soft-green design system ─────────────────────────────────────────────────────────────
+     Neutrals carry a faint green tint so every gray in the app (text, borders, fills) sits in
+     the same family as the brand green instead of a cold pure gray. */
+  --color-neutral-50: #f4f6f5;
+  --color-neutral-100: #eceeed;
+  --color-neutral-200: #dfe3e1;
+  --color-neutral-300: #c7cdca;
+  --color-neutral-400: #9aa29e;
+  --color-neutral-500: #6d7571;
+  --color-neutral-600: #525955;
+  --color-neutral-700: #3b413e;
+  --color-neutral-800: #232926;
+  --color-neutral-900: #161b18;
+  --color-neutral-950: #0c100e;
+
+  /* "blue" is the app's primary/action color everywhere (buttons, focus rings, selection) —
+     remapped to the forest green so every existing primary affordance follows the new brand. */
+  --color-blue-50: #ecfaf1;
+  --color-blue-100: #d3f4df;
+  --color-blue-200: #abe8c3;
+  --color-blue-300: #78d6a0;
+  --color-blue-400: #4cc184;
+  --color-blue-500: #17804a;
+  --color-blue-600: #116b3d;
+  --color-blue-700: #0e5632;
+  --color-blue-800: #0c4529;
+  --color-blue-900: #0a3822;
+  --color-blue-950: #041f12;
+
+  /* Semantic surfaces — canvas behind everything, panels floating on it, the mint highlight. */
+  --color-canvas: #e9edeb;
+  --color-panel: #ffffff;
+  --color-tile: #f1f3f2;
+  --color-mint: #cdf3d9;
+  --color-mint-strong: #b5ecc8;
+  --color-brand: #17804a;
+  --color-brand-ink: #0b3d23;
+
+  --radius-panel: 28px;
+
+  --shadow-soft: 0 1px 2px rgb(16 40 28 / 0.04), 0 10px 24px -12px rgb(16 40 28 / 0.12);
+  --shadow-soft-hover: 0 2px 4px rgb(16 40 28 / 0.06), 0 16px 32px -12px rgb(16 40 28 / 0.18);
+  --shadow-modal: 0 4px 12px rgb(16 40 28 / 0.10), 0 28px 56px -16px rgb(16 40 28 / 0.30);
+  --shadow-panel: 0 1px 1px rgb(16 40 28 / 0.03), 0 18px 40px -24px rgb(16 40 28 / 0.18);
+
+  /* Motion tokens: UI responds with a fast, decelerating curve (ease-out); things that move
+     between two on-screen positions use ease-in-out. Nothing user-triggered runs longer than
+     ~300ms so the app never feels like it's waiting on its own animations. */
+  --ease-out-quint: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-cubic: cubic-bezier(0.645, 0.045, 0.355, 1);
 }
 
-/* Dark-mode shadow overrides — gated on the same `.dark` class the `dark:` variant now uses
-   (see @custom-variant above), so shadows and color utilities always agree on which mode is
-   active instead of racing a separate prefers-color-scheme check. */
+/* Dark-mode overrides — gated on the same `.dark` class the `dark:` variant uses (see
+   @custom-variant above), so shadows/surfaces and color utilities always agree. */
 .dark {
-  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.24), 0 8px 20px -8px rgb(0 0 0 / 0.5);
-  --shadow-soft-hover: 0 2px 4px rgb(0 0 0 / 0.3), 0 12px 28px -8px rgb(0 0 0 / 0.6);
-  --shadow-modal: 0 4px 12px rgb(0 0 0 / 0.4), 0 24px 48px -12px rgb(0 0 0 / 0.7);
+  --color-canvas: #0a0d0c;
+  --color-panel: #141917;
+  --color-tile: #1c2220;
+  --color-mint: #15372a;
+  --color-mint-strong: #1b4634;
+  --color-brand: #4cc184;
+  --color-brand-ink: #c9f3d8;
+
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.24), 0 10px 24px -12px rgb(0 0 0 / 0.55);
+  --shadow-soft-hover: 0 2px 4px rgb(0 0 0 / 0.3), 0 16px 32px -12px rgb(0 0 0 / 0.65);
+  --shadow-modal: 0 4px 12px rgb(0 0 0 / 0.4), 0 28px 56px -16px rgb(0 0 0 / 0.75);
+  --shadow-panel: 0 0 0 1px rgb(255 255 255 / 0.04), 0 18px 40px -24px rgb(0 0 0 / 0.6);
+}
+
+/* Press feedback for anything clickable that opts in — a subtle scale that makes buttons feel
+   like they respond to the cursor, not just change color. */
+.press {
+  transition: transform 160ms var(--ease-out-quint), background-color 150ms ease, color 150ms ease,
+    box-shadow 200ms ease;
+}
+.press:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 :root {
@@ -95,7 +170,7 @@ textarea {
   user-select: none;
 }
 .note-rich-content ul[data-type="taskList"] input[type="checkbox"] {
-  accent-color: #eab308;
+  accent-color: var(--color-brand);
   cursor: pointer;
 }
 .note-rich-content ul[data-type="taskList"] li[data-checked="true"] > div {

@@ -463,16 +463,16 @@ class MacConnection(
         send("mirror.stopped", json.encodeToJsonElement(MirrorStoppedPayload(reason)))
     }
 
-    fun sendClipboardUpdate(text: String) {
+    fun sendClipboardUpdate(text: String): Boolean {
         val payload = ClipboardUpdatePayload(text = text, sourceDeviceId = deviceId, timestamp = System.currentTimeMillis().toDouble())
-        send("clipboard.update", json.encodeToJsonElement(payload))
+        return send("clipboard.update", json.encodeToJsonElement(payload))
     }
 
-    fun sendClipboardImageUpdate(imageBase64: String) {
+    fun sendClipboardImageUpdate(imageBase64: String): Boolean {
         val payload = ClipboardImageUpdatePayload(
             imageBase64 = imageBase64, sourceDeviceId = deviceId, timestamp = System.currentTimeMillis().toDouble()
         )
-        send("clipboard.updateImage", json.encodeToJsonElement(payload))
+        return send("clipboard.updateImage", json.encodeToJsonElement(payload))
     }
 
     fun sendFilesListResult(path: String, entries: List<FileEntry>, error: String? = null) {
@@ -556,13 +556,14 @@ class MacConnection(
         ws.send(frame.toByteString())
     }
 
-    private fun send(type: String, payload: kotlinx.serialization.json.JsonElement) {
-        val ws = webSocket ?: return
-        val key = sessionKey ?: return
+    /** Returns whether the frame was queued on a live, handshaken socket. */
+    private fun send(type: String, payload: kotlinx.serialization.json.JsonElement): Boolean {
+        val ws = webSocket ?: return false
+        val key = sessionKey ?: return false
         val envelope = Envelope(type = type, payload = payload)
         val plaintext = json.encodeToString(envelope).toByteArray(Charsets.UTF_8)
         val frame = SecureChannel.seal(plaintext, key)
-        ws.send(json.encodeToString(frame))
+        return ws.send(json.encodeToString(frame))
     }
 
     fun close() {
