@@ -18,6 +18,7 @@ import androidx.core.content.FileProvider
 import androidx.core.app.ServiceCompat
 import com.linktomac.MainActivity
 import com.linktomac.data.BatteryStatusRepository
+import com.linktomac.data.PhoneControlsRepository
 import com.linktomac.data.CallLogRepository
 import com.linktomac.data.ContactRepository
 import com.linktomac.data.FileRepository
@@ -69,6 +70,8 @@ class SyncForegroundService : Service() {
     private lateinit var contactRepository: ContactRepository
     private lateinit var photoRepository: PhotoRepository
     private lateinit var batteryStatusRepository: BatteryStatusRepository
+    private lateinit var phoneControlsRepository: PhoneControlsRepository
+    private var controlsSyncJob: Job? = null
     private lateinit var fileRepository: FileRepository
     private lateinit var installedAppsRepository: InstalledAppsRepository
     private lateinit var noteStore: NoteStore
@@ -99,6 +102,9 @@ class SyncForegroundService : Service() {
      *  above was updated even when the send silently failed, so that copy was lost for good. */
     private var pendingClipboardText: String? = null
     private var pendingClipboardImage: String? = null
+    /** When the parked copy above was made — sent as its timestamp, and compared against an
+     *  incoming copy from the Mac so the newer of the two wins on reconnect. */
+    private var pendingClipboardCopiedAt: Long? = null
 
     /** Set by the explicit "Disconnect" action (distinct from [ACTION_FORGET] — the pairing
      *  itself is kept) so the persistent sync notification stays hidden until the user
@@ -115,6 +121,7 @@ class SyncForegroundService : Service() {
         contactRepository = ContactRepository(applicationContext)
         photoRepository = PhotoRepository(applicationContext)
         batteryStatusRepository = BatteryStatusRepository(applicationContext)
+        phoneControlsRepository = PhoneControlsRepository(applicationContext) { scheduleControlsSync() }
         installedAppsRepository = InstalledAppsRepository(applicationContext)
         fileRepository = FileRepository()
         noteStore = NoteStore(applicationContext)
@@ -200,8 +207,19 @@ class SyncForegroundService : Service() {
                 startActivity(intent)
             }
         }
-        connection.onClipboardUpdateReceived = { text -> applyRemoteClipboard(text) }
-        connection.onClipboardImageUpdateReceived = { imageBase64 -> applyRemoteClipboardImage(imageBase64) }
+        // Main thread: these touch MediaController/AudioManager state shared with the callbacks
+        // PhoneControlsRepository registers on the main looper.
+        connection.onSetDndRequested = { enabled ->
+            scope.launch(Dispatchers.Main) { phoneControlsRepository.setDnd(enabled); scheduleControlsSync() }
+        }
+        connection.onMediaCommandRequested = { action ->
+            scope.launch(Dispatchers.Main) { phoneControlsRepository.mediaCommand(action) }
+        }
+        connection.onSetVolumeRequested = { volume ->
+            scope.launch(Dispatchers.Main) { phoneControlsRepository.setVolume(volume) }
+        }
+        connection.onClipboardUpdateReceived = { text, copiedAt -> applyRemoteClipboard(text, copiedAt) }
+        connection.onClipboardImageUpdateReceived = { imageBase64, copiedAt -> applyRemoteClipboardImage(imageBase64, copiedAt) }
         connection.onFilesListRequested = { path ->
             scope.launch(Dispatchers.IO) {
                 if (!fileRepository.hasAccess()) {
@@ -406,10 +424,13 @@ class SyncForegroundService : Service() {
                 if (appSettingsStore.contactsSyncEnabled) connection.sendContactsSync(contactRepository.readAll())
                 if (appSettingsStore.notesSyncEnabled) connection.sendNotesSync(noteStore.readAll())
                 batteryStatusRepository.readCurrent()?.let { connection.sendDeviceStatus(it) }
+                phoneControlsRepository.start() // re-checks media-session access, cheap if already on
+                scheduleControlsSync()
                 flushPendingClipboard()
             }
         }.launchIn(scope)
         batteryStatusRepository.observe { connection.sendDeviceStatus(it) }
+        phoneControlsRepository.start()
         startForeground(NOTIFICATION_ID, buildNotification(ConnectionState.Idle))
 
         // No-ops if permission isn't granted yet (see CallLogRepository.observe) — retried in
@@ -441,6 +462,7 @@ class SyncForegroundService : Service() {
                 }
             }
             ACTION_REFRESH_DATA -> {
+                phoneControlsRepository.start() // picks up media sessions once notification access exists
                 callLogRepository.observe { scheduleSync() }
                 smsRepository.observe { scheduleSync() }
                 contactRepository.observe { scheduleContactSync() }
@@ -509,6 +531,7 @@ class SyncForegroundService : Service() {
         contactRepository.stopObserving()
         photoRepository.stopObserving()
         batteryStatusRepository.stopObserving()
+        phoneControlsRepository.stop()
         connection.close()
         scope.cancel()
         super.onDestroy()
@@ -519,19 +542,35 @@ class SyncForegroundService : Service() {
      *  then shows up via the normal long-press "Paste" option in any text field. */
     private fun flushPendingClipboard() {
         if (!appSettingsStore.clipboardSyncEnabled) return
-        pendingClipboardText?.let { if (connection.sendClipboardUpdate(it)) pendingClipboardText = null }
-        pendingClipboardImage?.let { if (connection.sendClipboardImageUpdate(it)) pendingClipboardImage = null }
+        val copiedAt = pendingClipboardCopiedAt ?: System.currentTimeMillis()
+        pendingClipboardText?.let { if (connection.sendClipboardUpdate(it, copiedAt)) pendingClipboardText = null }
+        pendingClipboardImage?.let { if (connection.sendClipboardImageUpdate(it, copiedAt)) pendingClipboardImage = null }
+        if (pendingClipboardText == null && pendingClipboardImage == null) pendingClipboardCopiedAt = null
     }
 
-    private fun applyRemoteClipboard(text: String) {
-        if (!appSettingsStore.clipboardSyncEnabled) return
-        if (text == lastSyncedClipboardText) return
-        lastSyncedClipboardText = text
-        // The clipboard holds text now: forget the last image so re-copying it later syncs,
-        // and drop anything parked locally — the Mac's copy is newer.
-        lastSyncedClipboardImagePixelHash = null
+    /** True when we're holding a parked copy made *after* [remoteCopiedAt] — the incoming copy
+     *  from the Mac is then older and is ignored (our copy goes out instead). Otherwise the
+     *  incoming copy wins and anything parked is dropped. */
+    private fun remoteCopyIsStale(remoteCopiedAt: Double): Boolean {
+        val local = pendingClipboardCopiedAt
+        if (local != null && (pendingClipboardText != null || pendingClipboardImage != null) && local > remoteCopiedAt) {
+            android.util.Log.d("SyncForegroundService", "clipboard: ignoring older copy from Mac; ours is newer")
+            flushPendingClipboard()
+            return true
+        }
         pendingClipboardText = null
         pendingClipboardImage = null
+        pendingClipboardCopiedAt = null
+        return false
+    }
+
+    private fun applyRemoteClipboard(text: String, copiedAt: Double) {
+        if (!appSettingsStore.clipboardSyncEnabled) return
+        if (remoteCopyIsStale(copiedAt)) return
+        if (text == lastSyncedClipboardText) return
+        lastSyncedClipboardText = text
+        // The clipboard holds text now: forget the last image so re-copying it later syncs.
+        lastSyncedClipboardImagePixelHash = null
         val clipboardManager = getSystemService(ClipboardManager::class.java)
         clipboardManager.setPrimaryClip(ClipData.newPlainText("LinkToMac", text))
         android.util.Log.d("SyncForegroundService", "clipboard.update applied from Mac: ${text.take(40)}")
@@ -541,8 +580,9 @@ class SyncForegroundService : Service() {
      *  content:// URI — so the PNG is written to a cache file first and exposed via the
      *  FileProvider declared in AndroidManifest.xml (see file_paths.xml). Same loop-prevention
      *  ordering as [applyRemoteClipboard]: the guard is updated before the write. */
-    private fun applyRemoteClipboardImage(imageBase64: String) {
+    private fun applyRemoteClipboardImage(imageBase64: String, copiedAt: Double) {
         if (!appSettingsStore.clipboardSyncEnabled) return
+        if (remoteCopyIsStale(copiedAt)) return
         try {
             val bytes = Base64.decode(imageBase64, Base64.NO_WRAP)
             val bitmap = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return
@@ -550,8 +590,6 @@ class SyncForegroundService : Service() {
             if (hash == lastSyncedClipboardImagePixelHash) return
             lastSyncedClipboardImagePixelHash = hash
             lastSyncedClipboardText = null
-            pendingClipboardText = null
-            pendingClipboardImage = null
 
             val dir = File(cacheDir, "clipboard_images").apply { mkdirs() }
             val file = File(dir, "clip.png")
@@ -589,6 +627,17 @@ class SyncForegroundService : Service() {
             delay(750)
             if (connection.state.value is ConnectionState.Connected && appSettingsStore.callsAndMessagesSyncEnabled) {
                 syncCallsAndSms()
+            }
+        }
+    }
+
+    /** Coalesces bursts (a volume drag, track change + state change) into one state push. */
+    private fun scheduleControlsSync() {
+        controlsSyncJob?.cancel()
+        controlsSyncJob = scope.launch(Dispatchers.Main) {
+            delay(120)
+            if (connection.state.value is ConnectionState.Connected) {
+                connection.sendPhoneControls(phoneControlsRepository.snapshot())
             }
         }
     }
@@ -865,11 +914,14 @@ class SyncForegroundService : Service() {
                     svc.lastSyncedClipboardText = text
                     svc.lastSyncedClipboardImagePixelHash = null
                     svc.pendingClipboardImage = null
-                    if (svc.connection.sendClipboardUpdate(text)) {
+                    val copiedAt = System.currentTimeMillis()
+                    if (svc.connection.sendClipboardUpdate(text, copiedAt)) {
                         svc.pendingClipboardText = null
+                        svc.pendingClipboardCopiedAt = null
                         android.util.Log.d("SyncForegroundService", "clipboard.update sent to Mac: ${text.take(40)}")
                     } else {
                         svc.pendingClipboardText = text
+                        svc.pendingClipboardCopiedAt = copiedAt
                     }
                 }
             }
@@ -888,11 +940,14 @@ class SyncForegroundService : Service() {
                     svc.lastSyncedClipboardImagePixelHash = pixelHash
                     svc.lastSyncedClipboardText = null
                     svc.pendingClipboardText = null
-                    if (svc.connection.sendClipboardImageUpdate(imageBase64)) {
+                    val copiedAt = System.currentTimeMillis()
+                    if (svc.connection.sendClipboardImageUpdate(imageBase64, copiedAt)) {
                         svc.pendingClipboardImage = null
+                        svc.pendingClipboardCopiedAt = null
                         android.util.Log.d("SyncForegroundService", "clipboard.updateImage sent to Mac")
                     } else {
                         svc.pendingClipboardImage = imageBase64
+                        svc.pendingClipboardCopiedAt = copiedAt
                     }
                 }
             }

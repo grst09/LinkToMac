@@ -3,6 +3,7 @@
 //! Split by feature once the flat list got long enough to want it, mirroring `dispatch/`.
 
 mod clipboard;
+mod controls;
 mod contacts;
 mod files;
 mod messages;
@@ -13,6 +14,7 @@ mod photos;
 mod settings;
 
 pub use clipboard::*;
+pub use controls::*;
 pub use contacts::*;
 pub use files::*;
 pub use messages::*;

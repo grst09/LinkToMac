@@ -307,6 +307,52 @@ pub struct DeviceStatusPayload {
     pub is_charging: bool,
 }
 
+// MARK: - Sidebar quick controls (DND, headphones, now playing, media volume)
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NowPlayingPayload {
+    pub app_name: String,
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub artist: Option<String>,
+    pub is_playing: bool,
+    #[serde(default)]
+    pub album_art_base64: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PhoneControlsPayload {
+    pub dnd_enabled: bool,
+    pub dnd_available: bool,
+    #[serde(default)]
+    pub audio_device: Option<String>,
+    #[serde(default)]
+    pub media: Option<NowPlayingPayload>,
+    pub volume: i64,
+    pub max_volume: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SetDndPayload {
+    pub enabled: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaCommandPayload {
+    pub action: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SetVolumePayload {
+    pub volume: i64,
+}
+
 // MARK: - Screen mirroring payloads (Phase 4)
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

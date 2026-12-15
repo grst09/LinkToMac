@@ -194,3 +194,28 @@ textarea {
   pointer-events: none;
   color: rgb(163 163 163);
 }
+
+/* Media-volume slider in the sidebar: a slim track filled with brand green up to --fill. */
+.volume-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--color-brand) var(--fill, 0%), var(--color-tile) var(--fill, 0%));
+  cursor: pointer;
+}
+.volume-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(16 40 28 / 0.12), 0 2px 6px rgb(16 40 28 / 0.25);
+  transition: transform 160ms var(--ease-out-quint);
+}
+.volume-range:active::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+.dark .volume-range {
+  background: linear-gradient(to right, var(--color-brand) var(--fill, 0%), #2b3330 var(--fill, 0%));
+}

@@ -67,6 +67,9 @@ pub struct AppState {
     /// Newest-first, capped at 200, deduped by id — matches `NotificationStore.swift` exactly.
     pub notifications: Mutex<Vec<crate::protocol::envelope::NotificationPostedPayload>>,
     pub device_status: Mutex<Option<crate::protocol::envelope::DeviceStatusPayload>>,
+    /// Latest quick-controls state pushed by the phone (`phone.controls`); `None` while no
+    /// phone is connected, so the sidebar hides controls it can't act on.
+    pub phone_controls: Mutex<Option<crate::protocol::envelope::PhoneControlsPayload>>,
     /// The last clipboard text synced in *either* direction — shared between the poll loop
     /// (local → phone) and the receive handler (phone → local) so neither echoes a value that
     /// just arrived from the other side. Matches `ClipboardSyncManager.swift`'s single
@@ -139,6 +142,7 @@ impl AppState {
             active_connection: Mutex::new(None),
             notifications: Mutex::new(Vec::new()),
             device_status: Mutex::new(None),
+            phone_controls: Mutex::new(None),
             clipboard_last_synced: Mutex::new(None),
             clipboard_last_synced_image: Mutex::new(None),
             clipboard_pending: Mutex::new(None),
@@ -631,6 +635,12 @@ async fn handle_connection(
             .app_handle
             .emit("mirror-stopped", MirrorStoppedPayload { reason: "error".to_string() });
     }
+
+    // Controls describe a live phone; once it's gone they'd only offer buttons that do nothing.
+    *state.phone_controls.lock().await = None;
+    let _ = state
+        .app_handle
+        .emit("phone-controls", Option::<crate::protocol::envelope::PhoneControlsPayload>::None);
 
     let _ = state.app_handle.emit(
         "disconnected",

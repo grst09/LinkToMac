@@ -23,6 +23,17 @@
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
+    <!-- Lets the sidebar's "now playing" show a media app's name ("YouTube Music") instead of its
+         package id: since Android 11 other apps' labels are only visible if declared here. -->
+    <queries>
+        <intent>
+            <action android:name="android.media.browse.MediaBrowserService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MEDIA_BUTTON" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="false"
         android:label="LinkToMac"

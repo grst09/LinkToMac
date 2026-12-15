@@ -85,11 +85,14 @@ class MacConnection(
     var onMirrorTapRequested: ((x: Double, y: Double) -> Unit)? = null
     var onMirrorSwipeRequested: ((startX: Double, startY: Double, endX: Double, endY: Double, durationMs: Int) -> Unit)? = null
     var onMirrorKeyRequested: ((action: String) -> Unit)? = null
+    var onSetDndRequested: ((enabled: Boolean) -> Unit)? = null
+    var onMediaCommandRequested: ((action: String) -> Unit)? = null
+    var onSetVolumeRequested: ((volume: Int) -> Unit)? = null
     var onMirrorTextInputRequested: ((text: String) -> Unit)? = null
     var onMirrorAppsListRequested: (() -> Unit)? = null
     var onMirrorLaunchAppRequested: ((packageName: String) -> Unit)? = null
-    var onClipboardUpdateReceived: ((text: String) -> Unit)? = null
-    var onClipboardImageUpdateReceived: ((imageBase64: String) -> Unit)? = null
+    var onClipboardUpdateReceived: ((text: String, copiedAt: Double) -> Unit)? = null
+    var onClipboardImageUpdateReceived: ((imageBase64: String, copiedAt: Double) -> Unit)? = null
     var onFilesListRequested: ((path: String) -> Unit)? = null
     var onFilesDownloadRequested: ((path: String) -> Unit)? = null
     var onFilesUploadRequested: ((path: String, name: String, dataBase64: String, mimeType: String) -> Unit)? = null
@@ -251,6 +254,18 @@ class MacConnection(
                     val payload = json.decodeFromJsonElement<MirrorSwipePayload>(envelope.payload)
                     onMirrorSwipeRequested?.invoke(payload.startX, payload.startY, payload.endX, payload.endY, payload.durationMs)
                 }
+                "controls.setDnd" -> {
+                    val payload = json.decodeFromJsonElement<SetDndPayload>(envelope.payload)
+                    onSetDndRequested?.invoke(payload.enabled)
+                }
+                "media.command" -> {
+                    val payload = json.decodeFromJsonElement<MediaCommandPayload>(envelope.payload)
+                    onMediaCommandRequested?.invoke(payload.action)
+                }
+                "media.setVolume" -> {
+                    val payload = json.decodeFromJsonElement<SetVolumePayload>(envelope.payload)
+                    onSetVolumeRequested?.invoke(payload.volume)
+                }
                 "mirror.key" -> {
                     val payload = json.decodeFromJsonElement<MirrorKeyPayload>(envelope.payload)
                     onMirrorKeyRequested?.invoke(payload.action)
@@ -266,11 +281,11 @@ class MacConnection(
                 }
                 "clipboard.update" -> {
                     val payload = json.decodeFromJsonElement<ClipboardUpdatePayload>(envelope.payload)
-                    onClipboardUpdateReceived?.invoke(payload.text)
+                    onClipboardUpdateReceived?.invoke(payload.text, payload.timestamp)
                 }
                 "clipboard.updateImage" -> {
                     val payload = json.decodeFromJsonElement<ClipboardImageUpdatePayload>(envelope.payload)
-                    onClipboardImageUpdateReceived?.invoke(payload.imageBase64)
+                    onClipboardImageUpdateReceived?.invoke(payload.imageBase64, payload.timestamp)
                 }
                 "files.list" -> {
                     val payload = json.decodeFromJsonElement<FilesListRequestPayload>(envelope.payload)
@@ -447,6 +462,10 @@ class MacConnection(
         send("photo.libraryChanged", json.encodeToJsonElement(EmptyPayload()))
     }
 
+    fun sendPhoneControls(payload: PhoneControlsPayload) {
+        send("phone.controls", json.encodeToJsonElement(payload))
+    }
+
     fun sendDeviceStatus(payload: DeviceStatusPayload) {
         send("device.status", json.encodeToJsonElement(payload))
     }
@@ -463,14 +482,16 @@ class MacConnection(
         send("mirror.stopped", json.encodeToJsonElement(MirrorStoppedPayload(reason)))
     }
 
-    fun sendClipboardUpdate(text: String): Boolean {
-        val payload = ClipboardUpdatePayload(text = text, sourceDeviceId = deviceId, timestamp = System.currentTimeMillis().toDouble())
+    /** [copiedAt] is when the copy was made, not when it's sent — the Mac uses it to pick the
+     *  newer copy when both sides deliver a copy parked while disconnected. */
+    fun sendClipboardUpdate(text: String, copiedAt: Long = System.currentTimeMillis()): Boolean {
+        val payload = ClipboardUpdatePayload(text = text, sourceDeviceId = deviceId, timestamp = copiedAt.toDouble())
         return send("clipboard.update", json.encodeToJsonElement(payload))
     }
 
-    fun sendClipboardImageUpdate(imageBase64: String): Boolean {
+    fun sendClipboardImageUpdate(imageBase64: String, copiedAt: Long = System.currentTimeMillis()): Boolean {
         val payload = ClipboardImageUpdatePayload(
-            imageBase64 = imageBase64, sourceDeviceId = deviceId, timestamp = System.currentTimeMillis().toDouble()
+            imageBase64 = imageBase64, sourceDeviceId = deviceId, timestamp = copiedAt.toDouble()
         )
         return send("clipboard.updateImage", json.encodeToJsonElement(payload))
     }

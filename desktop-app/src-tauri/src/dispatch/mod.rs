@@ -51,13 +51,26 @@ pub async fn handle(message: Message, state: &std::sync::Arc<AppState>) -> anyho
             *state.device_status.lock().await = Some(payload.clone());
             let _ = state.app_handle.emit("device-status", payload);
         }
+        "phone.controls" => {
+            let payload: crate::protocol::envelope::PhoneControlsPayload = serde_json::from_value(message.payload)?;
+            tracing::debug!(
+                "phone.controls: dnd={} headphones={:?} playing={:?} volume={}/{}",
+                payload.dnd_enabled,
+                payload.audio_device,
+                payload.media.as_ref().map(|m| (&m.app_name, &m.title, m.is_playing)),
+                payload.volume,
+                payload.max_volume
+            );
+            *state.phone_controls.lock().await = Some(payload.clone());
+            let _ = state.app_handle.emit("phone-controls", Some(payload));
+        }
         "clipboard.updateImage" => {
             let payload: ClipboardImageUpdatePayload = serde_json::from_value(message.payload)?;
-            crate::clipboard::apply_remote_image_update(state, payload.image_base64).await;
+            crate::clipboard::apply_remote_image_update(state, payload.image_base64, payload.timestamp).await;
         }
         "clipboard.update" => {
             let payload: ClipboardUpdatePayload = serde_json::from_value(message.payload)?;
-            crate::clipboard::apply_remote_update(state, payload.text).await;
+            crate::clipboard::apply_remote_update(state, payload.text, payload.timestamp).await;
         }
         "call.sync" => {
             let payload: CallLogSyncPayload = serde_json::from_value(message.payload)?;

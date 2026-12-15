@@ -111,6 +111,29 @@ async fn push_or_park<T: Serialize>(state: &Arc<AppState>, message_type: &str, p
     }
 }
 
+/// Decides whether an incoming copy from the phone should be applied, given a copy we parked
+/// while disconnected. On reconnect both sides deliver their parked copy, so without this the
+/// phone's always won (it flushes first) even when the Mac's copy was made later. Each payload's
+/// `timestamp` is when the copy was *made*, so the newer one wins: an older remote copy is
+/// ignored and our parked copy stays queued for `flush_pending`; a newer one replaces it.
+async fn remote_copy_is_stale(state: &AppState, remote_copied_at: f64) -> bool {
+    let mut pending = state.clipboard_pending.lock().await;
+    let local_copied_at = pending
+        .as_ref()
+        .and_then(|(_, payload)| payload.get("timestamp"))
+        .and_then(|t| t.as_f64());
+    match local_copied_at {
+        Some(local) if local > remote_copied_at => {
+            tracing::info!("clipboard: ignoring older copy from phone; ours (parked) is newer");
+            true
+        }
+        _ => {
+            *pending = None;
+            false
+        }
+    }
+}
+
 /// Called once a connection finishes its handshake.
 pub async fn flush_pending(state: Arc<AppState>) {
     // Give the phone a beat to send its `syncSettings` first, so a disabled toggle is honored.
@@ -132,12 +155,13 @@ pub async fn flush_pending(state: Arc<AppState>) {
 /// Applies a `clipboard.update` received from the phone. Sets `clipboard_last_synced` *before*
 /// writing to the system clipboard so the next local poll doesn't treat this write as a new
 /// local copy and echo it straight back — matches `applyRemoteUpdate`'s ordering exactly.
-pub async fn apply_remote_update(state: &Arc<AppState>, text: String) {
+pub async fn apply_remote_update(state: &Arc<AppState>, text: String, copied_at: f64) {
     if !sync_enabled(state).await {
         return;
     }
-    // The phone's copy is newer than anything we parked while it was away.
-    *state.clipboard_pending.lock().await = None;
+    if remote_copy_is_stale(state, copied_at).await {
+        return;
+    }
     {
         let mut last = state.clipboard_last_synced.lock().await;
         if last.as_deref() == Some(text.as_str()) {
@@ -176,11 +200,13 @@ pub async fn apply_remote_update(state: &Arc<AppState>, text: String) {
 /// ping-pong: apply an image from the phone, the poll loop re-encodes it to slightly different PNG
 /// bytes a moment later, sees that as "a new local change" that was never actually made, and
 /// pushes it right back — repeating every second, forever.
-pub async fn apply_remote_image_update(state: &Arc<AppState>, image_base64: String) {
+pub async fn apply_remote_image_update(state: &Arc<AppState>, image_base64: String, copied_at: f64) {
     if !sync_enabled(state).await {
         return;
     }
-    *state.clipboard_pending.lock().await = None;
+    if remote_copy_is_stale(state, copied_at).await {
+        return;
+    }
     let png_bytes = match BASE64.decode(&image_base64) {
         Ok(bytes) => bytes,
         Err(e) => {

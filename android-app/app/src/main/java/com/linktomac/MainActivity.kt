@@ -55,6 +55,9 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
@@ -219,12 +222,14 @@ class MainActivity : ComponentActivity() {
                 // One green accent for every destination (the design system is monochrome green).
                 val notesRailColors = deviceRailColors
                 val settingsRailColors = deviceRailColors
-                // Same per-tab accents as the rail above, just plain colors — the floating bottom
-                // bar below tints its own icon/label directly rather than through a
-                // NavigationBarItemColors object.
-                val deviceActiveColor = MaterialTheme.colorScheme.primary
-                val notesActiveColor = deviceActiveColor
-                val settingsActiveColor = deviceActiveColor
+                // The bottom bar (compact window) uses the same green indicator as the rail.
+                val barColors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 val tabContent: @Composable () -> Unit = {
                     AnimatedContent(
                         targetState = selectedTab,
@@ -293,8 +298,8 @@ class MainActivity : ComponentActivity() {
                 // hand-built rather than handed to NavigationSuiteScaffold's own item DSL: its
                 // NavigationRail always packs items against the top with no param to center them
                 // (see the Row weighted-Spacer trick below), and its NavigationBar is a plain
-                // edge-to-edge Material bar, not the floating rounded pill the phone layout uses
-                // now — reusing the same per-tab accent colors either way.
+                // edge-to-edge Material bar; the compact layout builds that same bar by hand so
+                // both layouts share one set of item colors.
                 val useRail = LocalConfiguration.current.screenWidthDp >= 600
                 // Both branches used to take `Modifier.safeDrawingPadding()` on their outermost
                 // element — which, since that element is also the one painting the background
@@ -336,28 +341,25 @@ class MainActivity : ComponentActivity() {
                     } else {
                         Column(modifier = Modifier.fillMaxSize()) {
                             Box(modifier = Modifier.weight(1f).safeDrawingPadding()) { tabContent() }
-                            FloatingBottomNavBar {
-                                FloatingNavBarItem(
-                                    icon = Icons.Filled.PhoneAndroid,
-                                    label = "Device",
-                                    selected = selectedTab == 0,
-                                    activeColor = deviceActiveColor,
-                                    onClick = { selectedTab = 0 }
-                                )
-                                FloatingNavBarItem(
-                                    icon = Icons.Filled.StickyNote2,
-                                    label = "Notes",
-                                    selected = selectedTab == 1,
-                                    activeColor = notesActiveColor,
-                                    onClick = { selectedTab = 1 }
-                                )
-                                FloatingNavBarItem(
-                                    icon = Icons.Filled.Settings,
-                                    label = "Settings",
-                                    selected = selectedTab == 2,
-                                    activeColor = settingsActiveColor,
-                                    onClick = { selectedTab = 2 }
-                                )
+                            // A standard Material bottom navigation bar: full width, flush with the
+                            // bottom edge, every tab labelled, mint pill behind the selected icon.
+                            NavigationBar(
+                                containerColor = MaterialTheme.colorScheme.surface,
+                                tonalElevation = 0.dp
+                            ) {
+                                listOf(
+                                    Triple(Icons.Filled.PhoneAndroid, "Device", 0),
+                                    Triple(Icons.Filled.StickyNote2, "Notes", 1),
+                                    Triple(Icons.Filled.Settings, "Settings", 2),
+                                ).forEach { (icon, label, index) ->
+                                    NavigationBarItem(
+                                        selected = selectedTab == index,
+                                        onClick = { selectedTab = index },
+                                        icon = { Icon(icon, contentDescription = null) },
+                                        label = { Text(label) },
+                                        colors = barColors
+                                    )
+                                }
                             }
                         }
                     }
@@ -618,86 +620,5 @@ class MainActivity : ComponentActivity() {
         const val ACTION_REQUEST_MIRROR_PERMISSION = "com.linktomac.action.REQUEST_MIRROR_PERMISSION"
         const val ACTION_DELETE_PHOTOS = "com.linktomac.action.DELETE_PHOTOS"
         const val EXTRA_PHOTO_IDS = "com.linktomac.extra.PHOTO_IDS"
-    }
-}
-
-/** A floating, pill-shaped bottom nav bar — icon + label per item, rounded corners, a soft
- *  shadow, and margin on every side — rather than a plain Material bar flush with the screen
- *  edges. Sized to wrap its own row of items (centered on screen) instead of stretching edge to
- *  edge — a full-width pill with the items clustered together left large empty margins of its
- *  own background showing on both sides instead of the pill's own shape ending where the icons
- *  do. [content] is the row of [FloatingNavBarItem]s. */
-@Composable
-private fun FloatingBottomNavBar(content: @Composable RowScope.() -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Surface(
-            shape = RoundedCornerShape(32.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            shadowElevation = 6.dp
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                content = content
-            )
-        }
-    }
-}
-
-/** One [FloatingBottomNavBar] destination. The selected item sits in a mint capsule (icon +
- *  label, like the design reference's bold active tab); the capsule's color and the content
- *  tint cross-fade rather than snapping. */
-@Composable
-private fun RowScope.FloatingNavBarItem(
-    icon: ImageVector,
-    label: String,
-    selected: Boolean,
-    activeColor: Color,
-    onClick: () -> Unit
-) {
-    val container by androidx.compose.animation.animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-        animationSpec = tween(200, easing = EaseOutQuint),
-        label = "navItemContainer"
-    )
-    val color by androidx.compose.animation.animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = tween(200, easing = EaseOutQuint),
-        label = "navItemContent"
-    )
-    val interactionSource = remember { MutableInteractionSource() }
-    val scale = com.linktomac.ui.components.rememberPressScale(interactionSource, pressedScale = 0.94f)
-    Row(
-        modifier = Modifier
-            .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(RoundedCornerShape(50))
-            .background(container)
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(icon, contentDescription = label, tint = color, modifier = Modifier.size(22.dp))
-        // Only the selected tab shows its label, so the pill grows into it — animateContentSize
-        // keeps that growth smooth instead of a jump.
-        androidx.compose.animation.AnimatedVisibility(
-            visible = selected,
-            enter = fadeIn(tween(160)) + androidx.compose.animation.expandHorizontally(tween(220, easing = EaseOutQuint)),
-            exit = fadeOut(tween(100)) + androidx.compose.animation.shrinkHorizontally(tween(180, easing = EaseOutQuint)),
-        ) {
-            Text(
-                label,
-                modifier = Modifier.padding(start = 8.dp),
-                style = MaterialTheme.typography.labelLarge,
-                color = color,
-                maxLines = 1
-            )
-        }
     }
 }

@@ -2,6 +2,9 @@ import { motion } from "framer-motion";
 import { PiSidebarSimpleFill } from "react-icons/pi";
 import { SECTIONS, SETTINGS_SECTION, type SectionId, type SectionMeta } from "../theme/sections";
 import { DeviceCard } from "./DeviceCard";
+import { QuickControls } from "./QuickControls";
+import { MediaControls } from "./MediaControls";
+import { BrandMark } from "./BrandMark";
 import { useSidebarStore, toggleSidebarCollapsed } from "../store/sidebar";
 
 interface SidebarProps {
@@ -9,7 +12,7 @@ interface SidebarProps {
   onSelect: (id: SectionId) => void;
 }
 
-const EXPANDED_WIDTH = 224;
+const EXPANDED_WIDTH = 252;
 const COLLAPSED_WIDTH = 60;
 
 /** Sidebar: device card, nav list, Settings pinned at the bottom, collapse toggle beneath it.
@@ -23,19 +26,31 @@ export function Sidebar({ selection, onSelect }: SidebarProps) {
       transition={{ type: "spring", duration: 0.32, bounce: 0 }}
       className="flex h-full shrink-0 flex-col overflow-hidden bg-canvas"
     >
-      <DeviceCard collapsed={collapsed} />
+      <BrandMark collapsed={collapsed} />
 
-      <ul className="flex-1 space-y-0.5 overflow-y-auto overflow-x-hidden px-2.5 py-1">
-        {SECTIONS.map((section) => (
-          <NavItem
-            key={section.id}
-            section={section}
-            active={selection === section.id}
-            collapsed={collapsed}
-            onClick={() => onSelect(section.id)}
-          />
-        ))}
-      </ul>
+      {/* Everything between the brand and the pinned Settings row scrolls as one column, so the
+          extra panels never squeeze the navigation on a short window. */}
+      <div className="flex-1 overflow-y-auto overflow-x-hidden">
+        <DeviceCard collapsed={collapsed} />
+        {!collapsed && <QuickControls />}
+
+        {!collapsed && (
+          <p className="px-5 pb-1 pt-1 text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">Navigation</p>
+        )}
+        <ul className="space-y-0.5 px-2.5 pb-3">
+          {SECTIONS.map((section) => (
+            <NavItem
+              key={section.id}
+              section={section}
+              active={selection === section.id}
+              collapsed={collapsed}
+              onClick={() => onSelect(section.id)}
+            />
+          ))}
+        </ul>
+
+        {!collapsed && <MediaControls />}
+      </div>
 
       <div className="space-y-0.5 px-2.5 py-2.5">
         <NavItem

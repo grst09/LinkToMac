@@ -249,6 +249,36 @@ data class DeviceStatusPayload(
     val isCharging: Boolean
 )
 
+// Sidebar quick controls: DND, headphones, now playing, media volume
+
+@Serializable
+data class NowPlayingPayload(
+    val appName: String,
+    val title: String? = null,
+    val artist: String? = null,
+    val isPlaying: Boolean,
+    val albumArtBase64: String? = null
+)
+
+@Serializable
+data class PhoneControlsPayload(
+    val dndEnabled: Boolean,
+    val dndAvailable: Boolean,
+    val audioDevice: String? = null,
+    val media: NowPlayingPayload? = null,
+    val volume: Int,
+    val maxVolume: Int
+)
+
+@Serializable
+data class SetDndPayload(val enabled: Boolean)
+
+@Serializable
+data class MediaCommandPayload(val action: String)
+
+@Serializable
+data class SetVolumePayload(val volume: Int)
+
 // Phase 4: screen mirroring
 
 @Serializable

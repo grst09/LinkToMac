@@ -15,6 +15,7 @@ import { type SectionId } from "./theme/sections";
 import { initConnectionListeners } from "./store/connection";
 import { initNotificationListeners } from "./store/notifications";
 import { initSyncSettingsListeners } from "./store/syncSettings";
+import { initPhoneControlsListeners } from "./store/phoneControls";
 import { useNavigationStore, clearPendingSection } from "./store/navigation";
 import { initTheme } from "./store/theme";
 
@@ -28,6 +29,7 @@ function App() {
     initConnectionListeners();
     initNotificationListeners();
     initSyncSettingsListeners();
+    initPhoneControlsListeners();
   }, []);
 
   // Contacts' "Message" action sets pendingMessageAddress — switch to Messages so it can
